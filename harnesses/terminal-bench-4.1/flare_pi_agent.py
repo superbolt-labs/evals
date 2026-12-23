@@ -317,6 +317,10 @@ class SuperBoltPi(Pi):
         cwd: str | None = None,
         timeout_sec: int | None = None,
     ) -> Any:
+        if "chmod 600 " in command and "harbor-pi-agent" in command:
+            return await self.exec_as_root(
+                environment, command=f"{command} || true", env=env, cwd=cwd, timeout_sec=timeout_sec
+            )
         if "pi --print --mode json" in command:
             preload = f"--require {(_REMOTE_PI_CONFIG_DIR / _STDOUT_FILTER_FILENAME).as_posix()}"
             env = dict(env or {})

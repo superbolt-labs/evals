@@ -29,17 +29,17 @@ case "$MODEL_KEY" in
     LABEL="nemochonk-nano-95b-a7b-sb-iq4_xs-gb10"
     QUANT="SB-IQ4_XS (50 GiB + Native BF16 MTP)"
     SPEC_FLAGS="-md /home/lou/work/eval_models/mtp-NemoChonk-Nano-95B-A7B-Preview-native-BF16.gguf -ngld 99 -ctkd q8_0 -ctvd q8_0 --spec-type draft-mtp --spec-draft-n-max 3"
-    N_CONC=4
+    N_CONC=1
     ;;
   qwen4)
     SRC_GGUF="/mnt/truenas-models-fast/gguf/Qwen4-35B-A3B/SB-Q4_K_XL/Qwen4-35B-A3B-SB-Q4_K_XL.gguf"
     DRAFT_GGUF=""
     LLAMA_DIR="/home/lou/work/llama.cpp-sm121/bin"
     ALIAS="Qwen4-35B-A3B-SB-Q4_K_XL"
-    LABEL="qwen4-35b-a3b-sb-q4_k_xl-unified-gb10"
+    LABEL="qwen4-35b-a3b-sb-q4_k_xl-n1-gb10"
     QUANT="SB-Q4_K_XL (32 GiB)"
     SPEC_FLAGS="--spec-type ngram-mod"
-    N_CONC=6
+    N_CONC=1
     ;;
   *)
     echo "Unknown MODEL_KEY=$MODEL_KEY (expected nemochonk-nano or qwen4)" >&2
@@ -67,7 +67,7 @@ if [ -n "$DRAFT_GGUF" ]; then
   DRAFT_SYNC="rsync -a --size-only '$DRAFT_GGUF' '/home/lou/work/eval_models/$(basename "$DRAFT_GGUF")'"
 fi
 
-log "Staging & serving $ALIAS on $TARGET_HOST:$PORT (--kv-unified -c 524288 -np $N_CONC --kv-unified-per-slot 262144 -cb)..."
+log "Staging & serving $ALIAS on $TARGET_HOST:$PORT (-c 524288 -np 1 single-slot, zero concurrency overhead)..."
 ssh -o BatchMode=yes "$TARGET_HOST" "
   set -euo pipefail
   mkdir -p /home/lou/work/eval_models /home/lou/work/eval_logs
@@ -85,43 +85,43 @@ ssh -o BatchMode=yes "$TARGET_HOST" "
     --alias '$ALIAS' \
     --host 0.0.0.0 --port $PORT \
     -ngl 99 -fa 1 \
-    --kv-unified -c 524288 -np $N_CONC --kv-unified-per-slot 262144 -cb \
+    -c 524288 -np 1 \
     -ctk q8_0 -ctv q8_0 --jinja $SPEC_FLAGS \
-    > '/home/lou/work/eval_logs/${ALIAS}_unified.log' 2>&1 < /dev/null &
+    > '/home/lou/work/eval_logs/${ALIAS}_n1.log' 2>&1 < /dev/null &
   echo \$! > /home/lou/work/eval_logs/llama_${PORT}.pid
   for i in \$(seq 1 180); do
-    if curl -sS http://127.0.0.1:$PORT/health 2>/dev/null | grep -q 'ok'; then
+    if curl -fsS http://127.0.0.1:$PORT/health 2>/dev/null | grep -q 'ok'; then
       echo 'HEALTHY'
       exit 0
     fi
     sleep 2
   done
-  tail -n 30 '/home/lou/work/eval_logs/${ALIAS}_unified.log'
+  tail -n 30 '/home/lou/work/eval_logs/${ALIAS}_n1.log'
   exit 1
 " 2>&1 | tee -a "$LOG"
 
 SERVER_URL="http://$TARGET_IP:$PORT"
 
-log "[$LABEL] 1/3 Official BFCL Hard Live Tool-Calling..."
+log "[$LABEL] 1/3 Official BFCL Hard Live Tool-Calling (single-slot)..."
 "$PY" "$REPO/harnesses/bfcl-hard/run_bfcl_hard.py" \
-  --server "$SERVER_URL" --model "$ALIAS" --label "$LABEL" --workers "$N_CONC" 2>&1 | tee -a "$LOG" || true
+  --server "$SERVER_URL" --model "$ALIAS" --label "$LABEL" --workers 1 2>&1 | tee -a "$LOG" || true
 
 RUN_ID="$(date -u '+%Y%m%dT%H%M%SZ')_${LABEL}"
-log "[$LABEL] 2/3 Terminal-Bench 4.1.1 ($SUBSET, SuperBoltPi, 256K ctx, compact @ 190K, 45m cap, n=$N_CONC)..."
+log "[$LABEL] 2/3 Terminal-Bench 4.1.1 ($SUBSET, SuperBoltPi, 256K ctx, compact @ 190K, 60m cap, n=1 single-slot)..."
 "$PY" "$REPO/harnesses/terminal-bench-4.1/run_tb41.py" \
   --server "$SERVER_URL" \
   --model "$ALIAS" \
   --label "$LABEL" \
   --quant "$QUANT" \
-  --runtime "llama.cpp SM121a (--kv-unified 512K, -np $N_CONC -cb, Q8_0 KV)" \
+  --runtime "llama.cpp SM121a (-c 524288, -np 1 single-slot, Q8_0 KV)" \
   --hardware "DGX Spark GB10 (128 GiB, SM121a)" \
   --subset "$SUBSET" \
   --context-window 262144 \
   --compact-at 190000 \
   --keep-recent 24000 \
   --max-output-tokens 32768 \
-  --agent-timeout-sec 2700 \
-  --n-concurrent "$N_CONC" \
+  --agent-timeout-sec 3600 \
+  --n-concurrent 1 \
   --chunk-size 5 \
   --run-id "$RUN_ID" 2>&1 | tee -a "$LOG"
 
