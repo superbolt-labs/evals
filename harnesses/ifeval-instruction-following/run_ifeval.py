@@ -74,7 +74,7 @@ def query(server_url: str, model: str, api_key: str, prompt: str) -> str:
     payload = {
         "model": model,
         "temperature": 0.0,
-        "max_tokens": 512,
+        "max_tokens": 4096,
         "messages": [{"role": "user", "content": prompt}],
     }
     req = urllib.request.Request(
