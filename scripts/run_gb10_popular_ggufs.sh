@@ -24,15 +24,17 @@ case "$MODEL_KEY" in
   nemochonk-nano)
     SRC_GGUF="/mnt/truenas-models-fast/superbolt-gguf/NemoChonk-Nano-95B-A7B-Preview/NemoChonk-Nano-95B-A7B-Preview-SB-IQ4_XS.gguf"
     DRAFT_GGUF="/mnt/truenas-models-fast/superbolt-gguf/NemoChonk-Nano-95B-A7B-Preview/mtp-NemoChonk-Nano-95B-A7B-Preview-native-BF16.gguf"
+    LLAMA_DIR="/home/lou/src/llama.cpp-nemochonk/build/bin"
     ALIAS="NemoChonk-Nano-95B-A7B-Preview-SB-IQ4_XS"
     LABEL="nemochonk-nano-95b-a7b-sb-iq4_xs-gb10"
     QUANT="SB-IQ4_XS (50 GiB + Native BF16 MTP)"
-    SPEC_FLAGS="-md /home/lou/work/eval_models/mtp-NemoChonk-Nano-95B-A7B-Preview-native-BF16.gguf --spec-type draft-mtp"
+    SPEC_FLAGS="-md /home/lou/work/eval_models/mtp-NemoChonk-Nano-95B-A7B-Preview-native-BF16.gguf -ngld 99 -ctkd q8_0 -ctvd q8_0 --spec-type draft-mtp --spec-draft-n-max 3"
     N_CONC=4
     ;;
   qwen4)
     SRC_GGUF="/mnt/truenas-models-fast/gguf/Qwen4-35B-A3B/SB-Q4_K_XL/Qwen4-35B-A3B-SB-Q4_K_XL.gguf"
     DRAFT_GGUF=""
+    LLAMA_DIR="/home/lou/work/llama.cpp-sm121/bin"
     ALIAS="Qwen4-35B-A3B-SB-Q4_K_XL"
     LABEL="qwen4-35b-a3b-sb-q4_k_xl-unified-gb10"
     QUANT="SB-Q4_K_XL (32 GiB)"
@@ -76,7 +78,7 @@ ssh -o BatchMode=yes "$TARGET_HOST" "
     [ -n \"\$old\" ] && kill -TERM \"\$old\" 2>/dev/null || true
     sleep 2
   fi
-  LLAMA_DIR=/home/lou/work/llama.cpp-sm121/bin
+  LLAMA_DIR='$LLAMA_DIR'
   nohup env LD_LIBRARY_PATH=\"\$LLAMA_DIR\" \
     \"\$LLAMA_DIR/llama-server\" \
     -m '/home/lou/work/eval_models/$FNAME' \
