@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.tmp
+*.log
+.env
+.DS_Store
+# Never commit raw un-sanitized Harbor job workspaces (we commit sanitized trajectories under runs/)
+raw_jobs/
+*.secret*
