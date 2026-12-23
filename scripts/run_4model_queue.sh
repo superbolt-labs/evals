@@ -17,7 +17,7 @@ set -euo pipefail
 REPO="/home/lou/Development/superbolt-evals"
 PY="/home/lou/Development/quant-factory/.venv/bin/python"
 HEAD_HOST="gx10-head"
-HEAD_IP="192.168.0.240"
+HEAD_IP="192.168.0.140"
 PORT="8045"
 JUDGE_URL="${JUDGE_URL:-http://127.0.0.1:8041/v1}"
 JUDGE_MODEL="${JUDGE_MODEL:-qwen4-35b-a3b-flare}"
