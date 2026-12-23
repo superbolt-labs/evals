@@ -67,7 +67,7 @@ trap restore_5090_service EXIT
 wait_for_health() {
   local url="$1"
   local logfile="$2"
-  for i in $(seq 1 90); do
+  for i in $(seq 1 300); do
     if curl -sS --max-time 2 "${url%/v1}/health" >/dev/null 2>&1 || curl -sS --max-time 2 "${url%/v1}/v1/models" 2>/dev/null | grep -q '"data"'; then
       log "Server healthy at $url (after $((i*2))s)"
       return 0
