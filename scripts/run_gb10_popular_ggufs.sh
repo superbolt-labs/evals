@@ -120,7 +120,8 @@ log "[$LABEL] 2/3 Terminal-Bench 4.1.1 ($SUBSET, SuperBoltPi, 256K ctx, compact 
   --compact-at 190000 \
   --keep-recent 24000 \
   --max-output-tokens 32768 \
-  --agent-timeout-sec 3600 \
+  --reasoning-effort xhigh \
+  --agent-timeout-sec 4500 \
   --n-concurrent 1 \
   --chunk-size 5 \
   --run-id "$RUN_ID" 2>&1 | tee -a "$LOG"

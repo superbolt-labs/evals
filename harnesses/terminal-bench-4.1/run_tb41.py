@@ -170,9 +170,9 @@ def main() -> None:
     ap.add_argument("--keep-recent", type=int, default=24000, help="Recent tokens kept verbatim after compaction (default: 24000)")
     ap.add_argument("--max-output-tokens", type=int, default=32768, help="Per-turn maxTokens in Pi models.json (default: 32768)")
     ap.add_argument("--max-compactions", type=int, default=16, help="Max auto-compaction cycles per trial")
-    ap.add_argument("--agent-timeout-sec", type=float, default=2700.0, help="Per-task agent timeout cap in seconds (default: 2700 = 45m)")
+    ap.add_argument("--agent-timeout-sec", type=float, default=4500.0, help="Per-task agent timeout cap in seconds (default: 4500 = 75m)")
     ap.add_argument("--pi-version", default="0.83.0", help="Pi CLI version installed inside task container")
-    ap.add_argument("--reasoning-effort", default="high", choices=["off", "minimal", "low", "medium", "high", "xhigh"])
+    ap.add_argument("--reasoning-effort", default="xhigh", choices=["off", "minimal", "low", "medium", "high", "xhigh"])
     ap.add_argument("--n-concurrent", type=int, default=2, help="Concurrent Harbor trials (default: 2 for 256K KV safety)")
     ap.add_argument("--chunk-size", type=int, default=10, help="Tasks per Harbor chunk (for disk-safe Docker pruning)")
     ap.add_argument("--prune-images", action="store_true", help="Prune Terminal-Bench Docker images between chunks")
@@ -266,6 +266,13 @@ def main() -> None:
     )
 
     for ci, (chunk_tasks, chunk_excludes) in enumerate(chunks, start=1):
+        if not args.dry_run:
+            # Hard pre-chunk server liveness guard — never emit fake 18s Connection-Refused runs!
+            live_id, _ = probe_served_model(args.server, args.api_key)
+            if not live_id:
+                raise SystemExit(
+                    f"ERROR: Inference server {args.server} is unreachable before Chunk {ci}/{len(chunks)}! Aborting cleanly."
+                )
         job_name = f"chunk_{ci:02d}"
         job_cfg: dict[str, Any] = {
             "job_name": job_name,

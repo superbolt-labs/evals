@@ -253,7 +253,7 @@ class SuperBoltPi(Pi):
         )
 
         ext_dir_q = shlex.quote(_AUTO_COMPACT_EXTENSION_DIR.as_posix())
-        await self.exec_as_agent(environment, command=f"mkdir -p {ext_dir_q} && chmod 700 {ext_dir_q}")
+        await self.exec_as_root(environment, command=f"mkdir -p {ext_dir_q} && chmod -R a+rX /tmp/harbor-pi-agent || true")
         ext_src = build_auto_compact_extension_ts(
             reserve_tokens=self.options.compaction_reserve_tokens,
             max_compactions=self.options.max_compactions,
@@ -318,8 +318,10 @@ class SuperBoltPi(Pi):
         timeout_sec: int | None = None,
     ) -> Any:
         if "chmod 600 " in command and "harbor-pi-agent" in command:
+            # Make /tmp/harbor-pi-agent and models.json readable by both root and non-root container users
+            # (fixes risk-scorer-replay "Unknown provider harbor-endpoint" when put_archive writes root-owned files).
             return await self.exec_as_root(
-                environment, command=f"{command} || true", env=env, cwd=cwd, timeout_sec=timeout_sec
+                environment, command="chmod -R a+rX /tmp/harbor-pi-agent || true", env=env, cwd=cwd, timeout_sec=timeout_sec
             )
         if "pi --print --mode json" in command:
             preload = f"--require {(_REMOTE_PI_CONFIG_DIR / _STDOUT_FILTER_FILENAME).as_posix()}"
