@@ -170,8 +170,8 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$GPU_5090_UUID" \
     /mnt/truenas-models-fast/flare-cores-5090/Muse-Glimmer-1.5-30B-NVFP4-C16-FP8/models/Muse-Glimmer-1.5-30B-NVFP4/gb202-tp1-202612211635 \
     --offline \
     --core-cache /mnt/truenas-models-fast/flare-cores-5090/Muse-Glimmer-1.5-30B-NVFP4-C16-FP8 \
-    --publisher-keys /home/lou/.config/flare/development-publisher.json \
-    --trust-store /home/lou/.config/flare/trust.toml \
+    --publisher-keys /home/lou/Development/quant-factory/.quant-factory/work/muse-glimmer-1p5/flare-nvfp4/development-publisher.json \
+    --trust-store /home/lou/Development/quant-factory/.quant-factory/work/muse-glimmer-1p5/flare-nvfp4/pr-5090-trust.toml \
     --dangerously-accept-publisher local-development \
     --dangerously-approve-key 6f833c26b7c6510bfd5f068be488e2ef195727dd8a1c46364ccc4fd85b00b939 \
     --gpus 0 --host 0.0.0.0 --port "$EVAL_PORT" \
