@@ -43,8 +43,13 @@ serve_on_head() {
     # Keep NVMe clean: remove older staged eval models if different
     find /home/lou/work/eval_models -maxdepth 1 -type f -name '*.gguf' ! -name '$fname' -delete
     rsync -a --size-only '$src_gguf' '/home/lou/work/eval_models/$fname'
-    pkill -TERM -f '[l]lama-server.*$PORT' || true
-    sleep 2
+    if [ -f /home/lou/work/eval_logs/llama_${PORT}.pid ]; then
+      old_pid=\$(cat /home/lou/work/eval_logs/llama_${PORT}.pid || true)
+      if [ -n \"\$old_pid\" ] && kill -0 \"\$old_pid\" 2>/dev/null; then
+        kill -TERM \"\$old_pid\" || true
+        sleep 2
+      fi
+    fi
     nohup env LD_LIBRARY_PATH=/home/lou/work/llama.cpp-sm121/bin \
       /home/lou/work/llama.cpp-sm121/bin/llama-server \
       -m '/home/lou/work/eval_models/$fname' \
@@ -52,6 +57,7 @@ serve_on_head() {
       --host 0.0.0.0 --port '$PORT' \
       -ngl 99 -fa 1 -c '$ctx_total' -np '$np_slots' -ctk q8_0 -ctv q8_0 --jinja --spec-type ngram-mod \
       > '/home/lou/work/eval_logs/${alias}_np${np_slots}.log' 2>&1 < /dev/null &
+    echo \$! > /home/lou/work/eval_logs/llama_${PORT}.pid
     for i in \$(seq 1 90); do
       if curl -sS http://127.0.0.1:$PORT/health 2>/dev/null | grep -q 'ok'; then
         echo 'HEALTHY'
