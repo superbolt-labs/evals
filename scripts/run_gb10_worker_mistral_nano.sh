@@ -43,7 +43,7 @@ ssh -o BatchMode=yes "$WORKER_HOST" "
   nohup \"\$ROOT/target/release/flare\" run \"\$CORE\" \
     --config \"\$ROOT/export-k3-native-mtp.toml\" \
     --host 0.0.0.0 --port $PORT --no-advertise --offline --gpus 0 \
-    --max-concurrency 2 --kv-cache-limit memory --mtp-draft-tokens 3 \
+    --max-concurrency 1 --kv-cache-limit memory --mtp-draft-tokens 3 \
     --served-model-name Mistral-5-Nano-TrellisMX-3bpw \
     --publisher-keys \"\$ROOT/development-publisher.json\" \
     --trust-store \"\$ROOT/local-trust.json\" \
@@ -89,7 +89,7 @@ log "[$LABEL] 3/4 Terminal-Bench 4.1.1 ($SUBSET, SuperBoltPi, 256K ctx, compact 
   --keep-recent 24000 \
   --max-output-tokens 32768 \
   --agent-timeout-sec 2700 \
-  --n-concurrent 2 \
+  --n-concurrent 1 \
   --chunk-size 10 \
   --run-id "$RUN_ID" 2>&1 | tee -a "$LOG"
 
