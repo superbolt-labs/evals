@@ -132,7 +132,7 @@ log "[$LABEL] 3/3 Official OpenAI MRCR 8-Needle (32K -> 512K)..."
 (
   cd "$REPO"
   git add runs/
-  git commit -m "eval($label): TB 4.1.1 + Official MRCR 512K + BFCL Hard Live (popular GB10 GGUF)" 2>/dev/null || true
+  git commit -m "eval($LABEL): TB 4.1.1 + Official MRCR 512K + BFCL Hard Live (popular GB10 GGUF)" 2>/dev/null || true
   git push origin main 2>/dev/null || true
 )
 log "=== COMPLETED $LABEL ON $TARGET_HOST (READY FOR BATCH DEEPSEEK JUDGE) ==="
