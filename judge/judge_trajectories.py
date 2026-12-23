@@ -74,8 +74,8 @@ def compact_trace_for_judge(trace_md: str, max_chars: int = 36000) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Grade Terminal-Bench 4.1.1 trajectories using a local LLM-as-a-Judge.")
     ap.add_argument("--run-dir", required=True, help="Path to runs/terminal-bench-4.1/<run-id>")
-    ap.add_argument("--judge-url", default="http://127.0.0.1:8041/v1", help="OpenAI-compatible local judge endpoint")
-    ap.add_argument("--judge-model", default="qwen4-35b-a3b-flare", help="Judge model ID")
+    ap.add_argument("--judge-url", default="http://192.168.0.140:18088/v1", help="OpenAI-compatible local judge endpoint")
+    ap.add_argument("--judge-model", default="DeepSeek-V4.1-Flash-1214", help="Judge model ID")
     ap.add_argument("--api-key", default="superbolt-local-key", help="Bearer key for local judge endpoint")
     ap.add_argument("--overwrite", action="store_true", help="Re-grade tasks that already have judge.json")
     args = ap.parse_args()

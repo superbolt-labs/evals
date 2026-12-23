@@ -98,7 +98,7 @@ def make_mrcr_nth(target_tokens: int, seed: int) -> tuple[str, list[str], str]:
     return prompt, [codes[target_idx - 1]], "mrcr_nth_recall"
 
 
-def query_model(server_url: str, model: str, api_key: str, prompt: str, max_tokens: int = 256) -> dict[str, Any]:
+def query_model(server_url: str, model: str, api_key: str, prompt: str, max_tokens: int = 4096) -> dict[str, Any]:
     url = server_url.rstrip("/")
     if not url.endswith("/v1"):
         url = f"{url}/v1"
