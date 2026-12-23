@@ -124,12 +124,16 @@ def main() -> None:
     ap.add_argument("--model", required=True)
     ap.add_argument("--label", required=True)
     ap.add_argument("--per-bucket", type=int, default=4, help="Rows per context bucket (default: 4 x 4 buckets = 16 hard 8-needle tasks)")
+    ap.add_argument("--bucket", default="", help="Optional single context bucket filter (e.g., 32k-64k, 64k-128k, 128k-256k, 256k-512k)")
     ap.add_argument("--max-context", type=int, default=524288, help="Max estimated prompt tokens to include (default: 524288)")
     ap.add_argument("--max-tokens", type=int, default=8192, help="Max output tokens (supports reasoning traces)")
     ap.add_argument("--api-key", default="superbolt-local-key")
     args = ap.parse_args()
 
     rows = load_stratified_rows(args.per_bucket, args.max_context)
+    if args.bucket.strip():
+        allowed = {b.strip() for b in args.bucket.split(",") if b.strip()}
+        rows = [r for r in rows if r["bucket"] in allowed]
     ts = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
     out_dir = REPO_ROOT / "runs" / "mrcr-512k" / f"{ts}_{args.label}"
     out_dir.mkdir(parents=True, exist_ok=True)
