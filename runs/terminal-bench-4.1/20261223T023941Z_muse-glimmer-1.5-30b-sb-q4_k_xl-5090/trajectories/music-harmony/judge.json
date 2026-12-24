@@ -1,0 +1,10 @@
+{
+  "task": "music-harmony",
+  "status": "FAIL",
+  "reward": 0.0,
+  "judge_model": "DeepSeek-V4.1-Flash-1214",
+  "error": "HTTP Error 503: Service Unavailable",
+  "overall_score": null,
+  "failure_root_cause": "judge_error",
+  "verdict_summary": "Judge call failed: HTTP Error 503: Service Unavailable"
+}

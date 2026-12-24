@@ -42,7 +42,7 @@
 
 | Task | Status | Score | Root Cause | Timeout Progress | Judge Diagnosis |
 |---|---|---:|---|---:|---|
-| `bun-sourcemap-leak` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: [Errno 104] Connection reset by peer |
+| `bun-sourcemap-leak` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
 | `cad-model` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
 | `cargo-flight-dispatch` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
 | `embedding-drift-monitor` | `PASS` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
