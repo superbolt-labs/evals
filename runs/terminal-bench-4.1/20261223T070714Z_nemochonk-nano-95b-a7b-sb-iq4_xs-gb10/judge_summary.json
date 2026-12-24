@@ -1,0 +1,211 @@
+{
+  "judge_model": "DeepSeek-V4.1-Flash-1214",
+  "rubric_version": "v1.0",
+  "graded_tasks": 20,
+  "avg_overall_score": null,
+  "root_cause_breakdown": {
+    "judge_error": 20
+  },
+  "verdicts": [
+    {
+      "task": "bun-sourcemap-leak",
+      "status": "FAIL",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "cad-model",
+      "status": "FAIL",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "cargo-flight-dispatch",
+      "status": "FAIL",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "embedding-drift-monitor",
+      "status": "TIMEOUT_AGENT",
+      "reward": 1.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "foodstuff-beta-activity",
+      "status": "TIMEOUT_AGENT",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "heat-pump-warranty",
+      "status": "PASS",
+      "reward": 1.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "interleaved-vigenere",
+      "status": "TIMEOUT_AGENT",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "intrastat-meldung",
+      "status": "FAIL",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "ks-solver-cpp",
+      "status": "TIMEOUT_AGENT",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "music-harmony",
+      "status": "TIMEOUT_AGENT",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "mvcc-lsm-compaction",
+      "status": "PASS",
+      "reward": 1.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "payments-pipeline-fix",
+      "status": "TIMEOUT_AGENT",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "photonic-waveguide-routing",
+      "status": "TIMEOUT_AGENT",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "pretrain-shard-corruption",
+      "status": "TIMEOUT_AGENT",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "protein-autointerp-disulfide",
+      "status": "FAIL",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "risk-scorer-replay",
+      "status": "INFRA_ERROR",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "shadow-relay",
+      "status": "TIMEOUT_AGENT",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "sound-change-cascade",
+      "status": "TIMEOUT_AGENT",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "vf2-speedup-networkx",
+      "status": "TIMEOUT_AGENT",
+      "reward": 0.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "task": "wal-recovery-ordering",
+      "status": "PASS",
+      "reward": 1.0,
+      "judge_model": "DeepSeek-V4.1-Flash-1214",
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "overall_score": null,
+      "failure_root_cause": "judge_error",
+      "verdict_summary": "Judge call failed: <urlopen error [Errno 111] Connection refused>"
+    }
+  ]
+}

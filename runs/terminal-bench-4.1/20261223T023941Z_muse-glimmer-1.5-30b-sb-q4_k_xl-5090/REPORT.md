@@ -42,23 +42,23 @@
 
 | Task | Status | Score | Root Cause | Timeout Progress | Judge Diagnosis |
 |---|---|---:|---|---:|---|
-| `bun-sourcemap-leak` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `cad-model` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `cargo-flight-dispatch` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `embedding-drift-monitor` | `PASS` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `foodstuff-beta-activity` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `heat-pump-warranty` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `interleaved-vigenere` | `PASS` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `intrastat-meldung` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `ks-solver-cpp` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `music-harmony` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `mvcc-lsm-compaction` | `PASS` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `payments-pipeline-fix` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `photonic-waveguide-routing` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `pretrain-shard-corruption` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `protein-autointerp-disulfide` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `risk-scorer-replay` | `INFRA_ERROR` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `shadow-relay` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `sound-change-cascade` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `vf2-speedup-networkx` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
-| `wal-recovery-ordering` | `PASS` | **`None`** | `judge_error` | — | Judge call failed: <urlopen error [Errno 111] Connection refused> |
+| `bun-sourcemap-leak` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 500: Internal Server Error |
+| `cad-model` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `cargo-flight-dispatch` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `embedding-drift-monitor` | `PASS` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `foodstuff-beta-activity` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `heat-pump-warranty` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `interleaved-vigenere` | `PASS` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `intrastat-meldung` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `ks-solver-cpp` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `music-harmony` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `mvcc-lsm-compaction` | `PASS` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `payments-pipeline-fix` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `photonic-waveguide-routing` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `pretrain-shard-corruption` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `protein-autointerp-disulfide` | `FAIL` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `risk-scorer-replay` | `INFRA_ERROR` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `shadow-relay` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `sound-change-cascade` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `vf2-speedup-networkx` | `TIMEOUT_AGENT` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
+| `wal-recovery-ordering` | `PASS` | **`None`** | `judge_error` | — | Judge call failed: HTTP Error 503: Service Unavailable |
