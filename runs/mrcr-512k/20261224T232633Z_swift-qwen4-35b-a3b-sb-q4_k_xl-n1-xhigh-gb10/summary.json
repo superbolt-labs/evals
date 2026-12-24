@@ -1,0 +1,191 @@
+{
+  "dataset": "openai/mrcr@f4c69fae7cf8",
+  "split": "8needle/8needle_0.parquet",
+  "label": "swift-qwen4-35b-a3b-sb-q4_k_xl-n1-xhigh-gb10",
+  "model": "Swift-Qwen4-35B-A3B-SB-Q4_K_XL",
+  "overall_mrcr_pct": 94.74,
+  "bucket_avg_pct": {
+    "32k-64k": 100.0,
+    "64k-128k": 78.96,
+    "128k-256k": 100.0,
+    "256k-512k": 99.99
+  },
+  "results": [
+    {
+      "row_idx": 101,
+      "bucket": "32k-64k",
+      "n_needles": 8,
+      "prompt_tokens": 31329,
+      "completion_tokens": 904,
+      "elapsed_sec": 28.26,
+      "mrcr_score": 1.0,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 105,
+      "bucket": "32k-64k",
+      "n_needles": 8,
+      "prompt_tokens": 30889,
+      "completion_tokens": 806,
+      "elapsed_sec": 25.73,
+      "mrcr_score": 0.9998,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 106,
+      "bucket": "32k-64k",
+      "n_needles": 8,
+      "prompt_tokens": 33403,
+      "completion_tokens": 267,
+      "elapsed_sec": 21.24,
+      "mrcr_score": 1.0,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 108,
+      "bucket": "32k-64k",
+      "n_needles": 8,
+      "prompt_tokens": 29273,
+      "completion_tokens": 628,
+      "elapsed_sec": 22.78,
+      "mrcr_score": 1.0,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 301,
+      "bucket": "64k-128k",
+      "n_needles": 8,
+      "prompt_tokens": 61964,
+      "completion_tokens": 1254,
+      "elapsed_sec": 49.55,
+      "mrcr_score": 0.1584,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 302,
+      "bucket": "64k-128k",
+      "n_needles": 8,
+      "prompt_tokens": 61208,
+      "completion_tokens": 1019,
+      "elapsed_sec": 46.32,
+      "mrcr_score": 1.0,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 303,
+      "bucket": "64k-128k",
+      "n_needles": 8,
+      "prompt_tokens": 60025,
+      "completion_tokens": 736,
+      "elapsed_sec": 41.8,
+      "mrcr_score": 1.0,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 304,
+      "bucket": "64k-128k",
+      "n_needles": 8,
+      "prompt_tokens": 61879,
+      "completion_tokens": 626,
+      "elapsed_sec": 41.84,
+      "mrcr_score": 1.0,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 0,
+      "bucket": "128k-256k",
+      "n_needles": 8,
+      "prompt_tokens": 152836,
+      "completion_tokens": 3094,
+      "elapsed_sec": 132.16,
+      "mrcr_score": 1.0,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 1,
+      "bucket": "128k-256k",
+      "n_needles": 8,
+      "prompt_tokens": 163133,
+      "completion_tokens": 1853,
+      "elapsed_sec": 125.26,
+      "mrcr_score": 1.0,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 6,
+      "bucket": "128k-256k",
+      "n_needles": 8,
+      "prompt_tokens": 169823,
+      "completion_tokens": 1723,
+      "elapsed_sec": 129.12,
+      "mrcr_score": 1.0,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 7,
+      "bucket": "128k-256k",
+      "n_needles": 8,
+      "prompt_tokens": 146078,
+      "completion_tokens": 848,
+      "elapsed_sec": 100.18,
+      "mrcr_score": 1.0,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 2,
+      "bucket": "256k-512k",
+      "n_needles": 8,
+      "prompt_tokens": 230580,
+      "completion_tokens": 750,
+      "elapsed_sec": 168.8,
+      "mrcr_score": 1.0,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 3,
+      "bucket": "256k-512k",
+      "n_needles": 8,
+      "prompt_tokens": 236667,
+      "completion_tokens": 946,
+      "elapsed_sec": 179.9,
+      "mrcr_score": 1.0,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 4,
+      "bucket": "256k-512k",
+      "n_needles": 8,
+      "prompt_tokens": 240599,
+      "completion_tokens": 1358,
+      "elapsed_sec": 187.78,
+      "mrcr_score": 1.0,
+      "prefix_matched": true,
+      "error": null
+    },
+    {
+      "row_idx": 5,
+      "bucket": "256k-512k",
+      "n_needles": 8,
+      "prompt_tokens": 218400,
+      "completion_tokens": 1764,
+      "elapsed_sec": 171.61,
+      "mrcr_score": 0.9995,
+      "prefix_matched": true,
+      "error": null
+    }
+  ]
+}
