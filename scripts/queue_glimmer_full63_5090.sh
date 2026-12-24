@@ -107,4 +107,22 @@ cd "$REPO"
 git add runs/
 git commit -m "eval(muse-glimmer-1.5-30b-sb-q4_k_xl-n1-xhigh-5090): COMPLETE full 63-task Terminal-Bench 4.1.1 (n=1, xhigh, 75m cap)" 2>/dev/null || true
 git push origin main 2>/dev/null || true
+
+# Run SuperBolt BF16-vs-Quant Regression Gate & Top-of-Card HF Infographic Publisher
+# (Auto-publishes ONLY if gate passes; holds & writes root-cause triage report on significant loss!)
+log "Running SuperBolt BF16-vs-Quant Regression Gate & Top-of-Card Infographic Publisher..."
+"$PY" /home/lou/Development/quant-factory/scripts/publish_agentic_benchmark_card.py \
+  --model-key "meta-models/Muse-Glimmer-1.5-30B" \
+  --model-title "Muse-Glimmer-1.5-30B" \
+  --hf-repo "superbolt-labs/Muse-Glimmer-1.5-30B-GGUF" \
+  --quant-label "SB-Q4_K_XL" \
+  --quant-size-gib 18.9 \
+  --hardware "RTX 5090 (SM120)" \
+  --staging-dir "/home/lou/Development/quant-factory/reports/release_staging/Muse-Glimmer-1.5-30B-GGUF" \
+  --tb41-summary "$REPO/runs/terminal-bench-4.1/${RUN_ID}/summary.json" \
+  --bfcl-summary "$REPO/runs/bfcl-hard/20261223T065957Z_muse-glimmer-1.5-30b-sb-q4_k_xl-n1-5090/summary.json" \
+  --mrcr-summary "$REPO/runs/mrcr-512k/20261223T061520Z_muse-glimmer-1.5-30b-sb-q4_k_xl-5090/summary.json" \
+  --require-full-tb41 \
+  --publish 2>&1 | tee -a "$LOG" || log "HOLD_FOR_INVESTIGATION: HF upload blocked by regression gate — inspect eval_gate/agentic_diagnosis_required.md!"
+
 log "=== COMPLETE: Muse-Glimmer-1.5-30B-SB-Q4_K_XL Full 63-Task Terminal-Bench 4.1.1! ==="
