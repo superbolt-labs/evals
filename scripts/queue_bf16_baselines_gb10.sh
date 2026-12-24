@@ -8,11 +8,12 @@ set -euo pipefail
 REPO="/home/lou/Development/superbolt-evals"
 QF_ROOT="/home/lou/Development/quant-factory"
 PY="$QF_ROOT/.venv/bin/python"
-HOST="gx10-head"
-SERVER_IP="192.168.0.140"
+HOST="${TARGET_HOST:-gx10-worker}"
+SERVER_IP="${TARGET_IP:-192.168.0.141}"
+WAIT_PORT="${WAIT_PORT:-}"
 PORT=8047
 SERVER_URL="http://${SERVER_IP}:${PORT}"
-LOG="$REPO/raw_jobs/queue_bf16_baselines_gb10.log"
+LOG="$REPO/raw_jobs/queue_bf16_baselines_${HOST}.log"
 mkdir -p "$(dirname "$LOG")"
 
 log() {
@@ -25,11 +26,13 @@ stop_remote() {
 }
 trap stop_remote EXIT
 
-log "Waiting for gx10-head current eval (llama-server on port 8045) to finish..."
-while ssh -o BatchMode=yes "$HOST" "pgrep -f '[l]lama-server.*8045' >/dev/null 2>&1"; do
-  sleep 60
-done
-log "gx10-head is free! Starting paired full-precision BF16 baselines (BFCL Hard + MRCR 512K)..."
+if [ -n "$WAIT_PORT" ]; then
+  log "Waiting for ${HOST} current eval (llama-server on port ${WAIT_PORT}) to finish..."
+  while ssh -o BatchMode=yes "$HOST" "pgrep -f '[l]lama-server.*${WAIT_PORT}' >/dev/null 2>&1"; do
+    sleep 60
+  done
+fi
+log "${HOST} (${SERVER_IP}) is ready! Starting paired full-precision BF16 baselines (BFCL Hard + MRCR 512K)..."
 
 record_baseline() {
   local model_key="$1"
