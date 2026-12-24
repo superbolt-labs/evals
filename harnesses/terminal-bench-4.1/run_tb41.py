@@ -111,8 +111,9 @@ def find_harbor_bin(configured: str) -> str:
 
 
 def prune_tb_images() -> int:
+    """Prune unused digest-pulled harborframework/terminal-bench Docker images safely (never touches active containers)."""
     res = subprocess.run(
-        ["docker", "images", "--format", "{{.Repository}}:{{.Tag}}", "harborframework/terminal-bench"],
+        ["docker", "images", "--filter", "reference=harborframework/terminal-bench", "-q"],
         capture_output=True,
         text=True,
         timeout=30,
@@ -120,10 +121,10 @@ def prune_tb_images() -> int:
     if res.returncode != 0 or not res.stdout.strip():
         return 0
     removed = 0
-    for ref in sorted(set(res.stdout.strip().splitlines())):
-        if "<none>" in ref:
+    for img_id in sorted(set(res.stdout.strip().splitlines())):
+        if not img_id.strip():
             continue
-        r = subprocess.run(["docker", "rmi", "-f", ref], capture_output=True, text=True, timeout=60)
+        r = subprocess.run(["docker", "rmi", img_id], capture_output=True, text=True, timeout=60)
         if r.returncode == 0:
             removed += 1
     return removed
