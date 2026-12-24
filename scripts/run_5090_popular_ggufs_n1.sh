@@ -87,6 +87,7 @@ run_gguf_model() {
   local spec_type="$5"
   local skip_mrcr="${6:-0}"
   local skip_bfcl="${7:-0}"
+  local fixed_run_id="${8:-}"
 
   local local_gguf="/tmp/$(basename "$src_gguf")"
   local srv_log="$REPO/raw_jobs/server_${label}.log"
@@ -107,7 +108,7 @@ run_gguf_model() {
         --alias "$alias_name" \
         --host 0.0.0.0 --port "$EVAL_PORT" \
         -ngl 99 -fa 1 \
-        -c 524288 -np 1 \
+        -c 524288 -np 1 -ub 256 \
         -ctk q8_0 -ctv q8_0 --jinja --spec-type "$spec_type" \
         > "$srv_log" 2>&1 &
     SERVER_PID=$!
@@ -127,7 +128,7 @@ run_gguf_model() {
   fi
 
   local run_id
-  run_id="$(date -u '+%Y%m%dT%H%M%SZ')_${label}"
+  run_id="${fixed_run_id:-$(date -u '+%Y%m%dT%H%M%SZ')_${label}}"
   log "[$label] 2/3 Terminal-Bench 4.1.1 ($SUBSET, SuperBoltPi, 256K ctx, compact @ 190K, ${TIMEOUT_SEC}s cap, n=1, reasoning=$REASONING_EFFORT)..."
   "$PY" "$REPO/harnesses/terminal-bench-4.1/run_tb41.py" \
     --server "$server_url" \
@@ -172,17 +173,9 @@ run_gguf_model() {
 
 pause_5090_service
 
-# 1. #1 Popular HF GGUF (21.6K dl): Muse Glimmer 1.5 30B SB-Q4_K_XL (xhigh + 75m cap + chmod a+rX fix; BFCL 79.8% & MRCR 75.3% already clean)
-run_gguf_model \
-  "/mnt/truenas-models-fast/superbolt-gguf/Muse-Glimmer-1.5-30B/Muse-Glimmer-1.5-30B-SB-Q4_K_XL.gguf" \
-  "Muse-Glimmer-1.5-30B-SB-Q4_K_XL" \
-  "muse-glimmer-1.5-30b-sb-q4_k_xl-n1-xhigh-5090" \
-  "SB-Q4_K_XL (19 GiB)" \
-  "ngram-mod" \
-  1 \
-  1
+# 1. Muse Glimmer 1.5 30B SB-Q4_K_XL xhigh DONE (6/20 = 30.0%, 1 timeout, 0 infra errors!)
 
-# 2. Brand-new Nemotron Cascade 3 30B-A3B SB-IQ4_NL (xhigh + 75m cap + MRCR 512K; BFCL 65.4% already clean)
+# 2. Resume Nemotron Cascade 3 30B-A3B SB-IQ4_NL from Chunk 3/4 (Chunks 1-2 already saved!) + MRCR 512K
 run_gguf_model \
   "/mnt/truenas-models-fast/superbolt-gguf/Nemotron-Labs-Cascade-3-30B-A3B/Nemotron-Labs-Cascade-3-30B-A3B-SB-IQ4_NL.gguf" \
   "Nemotron-Labs-Cascade-3-30B-A3B-SB-IQ4_NL" \
@@ -190,7 +183,8 @@ run_gguf_model \
   "SB-IQ4_NL (17.6 GiB GOLD)" \
   "ngram-map-k" \
   0 \
-  1
+  1 \
+  "20261224T102214Z_nemotron-cascade-3-30b-a3b-sb-iq4_nl-n1-xhigh-5090"
 
 # 3. Inkling 2 Mini SB-Q4_K_XL (xhigh + 75m cap + MRCR 512K; BFCL 65.4% already clean)
 run_gguf_model \

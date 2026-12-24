@@ -266,6 +266,10 @@ def main() -> None:
     )
 
     for ci, (chunk_tasks, chunk_excludes) in enumerate(chunks, start=1):
+        job_name = f"chunk_{ci:02d}"
+        if not args.dry_run and (raw_dir / job_name / "result.json").is_file():
+            log(f"[Chunk {ci}/{len(chunks)}] Already completed ({raw_dir / job_name / 'result.json'}) — skipping.")
+            continue
         if not args.dry_run:
             # Hard pre-chunk server liveness guard — never emit fake 18s Connection-Refused runs!
             live_id, _ = probe_served_model(args.server, args.api_key)
@@ -273,7 +277,6 @@ def main() -> None:
                 raise SystemExit(
                     f"ERROR: Inference server {args.server} is unreachable before Chunk {ci}/{len(chunks)}! Aborting cleanly."
                 )
-        job_name = f"chunk_{ci:02d}"
         job_cfg: dict[str, Any] = {
             "job_name": job_name,
             "jobs_dir": str(raw_dir.resolve()),
