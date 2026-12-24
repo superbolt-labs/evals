@@ -23,13 +23,19 @@ echo "[SB-BATCH-JUDGE] Launching DeepSeek-V4.1-Flash-1214 on 2xGB10 (:18088)..."
 ssh -o BatchMode=yes gx10-worker "$CMD" > /tmp/ds41_batch_judge_r1.log 2>&1 &
 ssh -o BatchMode=yes gx10-head "$CMD" > /tmp/ds41_batch_judge_r0.log 2>&1 &
 
-for i in $(seq 1 300); do
-  if curl -sS --max-time 3 "http://192.168.0.140:18088/v1/models" 2>/dev/null | grep -q '"data"'; then
+HEALTHY=0
+for i in $(seq 1 900); do
+  if curl -fsS --max-time 3 "http://192.168.0.140:18088/v1/models" 2>/dev/null | grep -q '"data"'; then
     echo "[SB-BATCH-JUDGE] DeepSeek-V4.1-Flash-1214 healthy after $((i*2))s!"
+    HEALTHY=1
     break
   fi
   sleep 2
 done
+if [ "$HEALTHY" -ne 1 ]; then
+  echo "[SB-BATCH-JUDGE] ERROR: DeepSeek-V4.1-Flash-1214 did not become healthy within 30m — aborting without writing bogus verdicts!"
+  exit 1
+fi
 
 for run_dir in "$REPO"/runs/terminal-bench-4.1/*; do
   [ -d "$run_dir/trajectories" ] || continue
