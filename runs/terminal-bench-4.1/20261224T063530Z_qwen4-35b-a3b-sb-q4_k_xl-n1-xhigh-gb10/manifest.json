@@ -1,0 +1,57 @@
+{
+  "schema_version": "superbolt-tb41-v1",
+  "run_id": "20261224T063530Z_qwen4-35b-a3b-sb-q4_k_xl-n1-xhigh-gb10",
+  "started_at_utc": "2026-12-24T06:35:30.421554+00:00",
+  "label": "qwen4-35b-a3b-sb-q4_k_xl-n1-xhigh-gb10",
+  "model_id": "Qwen4-35B-A3B-SB-Q4_K_XL",
+  "quant": "SB-Q4_K_XL (32 GiB)",
+  "runtime": "llama.cpp SM121a (-c 524288, -np 1 single-slot, Q8_0 KV, ngram-mod)",
+  "hardware": "DGX Spark GB10 (128 GiB, SM121a)",
+  "dataset": {
+    "name": "terminal-bench/terminal-bench",
+    "version": "4.1.1",
+    "ref": "sha256:bdba8bc617c2c6564db8745ace4339142e1a2c72d134ac7573d806be98980aa6",
+    "subset": "stratified20",
+    "task_count": 20,
+    "tasks": [
+      "terminal-bench/photonic-waveguide-routing",
+      "terminal-bench/bun-sourcemap-leak",
+      "terminal-bench/wal-recovery-ordering",
+      "terminal-bench/payments-pipeline-fix",
+      "terminal-bench/mvcc-lsm-compaction",
+      "terminal-bench/vf2-speedup-networkx",
+      "terminal-bench/foodstuff-beta-activity",
+      "terminal-bench/protein-autointerp-disulfide",
+      "terminal-bench/sound-change-cascade",
+      "terminal-bench/ks-solver-cpp",
+      "terminal-bench/risk-scorer-replay",
+      "terminal-bench/embedding-drift-monitor",
+      "terminal-bench/pretrain-shard-corruption",
+      "terminal-bench/cargo-flight-dispatch",
+      "terminal-bench/heat-pump-warranty",
+      "terminal-bench/intrastat-meldung",
+      "terminal-bench/interleaved-vigenere",
+      "terminal-bench/shadow-relay",
+      "terminal-bench/cad-model",
+      "terminal-bench/music-harmony"
+    ],
+    "excluded_tasks": null
+  },
+  "agent": {
+    "harness": "SuperBoltPi (Harbor Pi subclass)",
+    "pi_version": "0.83.0",
+    "reasoning_effort": "xhigh",
+    "context_window": 262144,
+    "compact_at_tokens": 190000,
+    "compaction_reserve_tokens": 72144,
+    "compaction_keep_recent_tokens": 24000,
+    "max_output_tokens": 32768,
+    "max_compactions": 16
+  },
+  "timeouts": {
+    "agent_timeout_sec": 4500.0,
+    "agent_timeout_min": 75.0,
+    "n_concurrent": 1
+  },
+  "raw_jobs_dir": "/home/lou/Development/superbolt-evals/raw_jobs/terminal-bench-4.1/20261224T063530Z_qwen4-35b-a3b-sb-q4_k_xl-n1-xhigh-gb10"
+}
