@@ -9,7 +9,7 @@ PY="/home/lou/Development/quant-factory/.venv/bin/python"
 JUDGE_URL="http://192.168.0.140:18088/v1"
 JUDGE_MODEL="DeepSeek-V4.1-Flash-1214"
 
-CMD="ROOT=/home/lou/work/ds41-gb10-flare; cd \$ROOT; case \$(hostname -s) in gx10-f2be) RANK=0; ARGS=(\"\$ROOT/cores/models/superbolt-1214-exl3-fp8-dspark/gb10-tp2-202612162117\");; gx10-f27f) RANK=1; ARGS=();; esac; FPR=\$(cat \$ROOT/private/signer.sha256); exec /home/lou/.local/bin/flare run \"\${ARGS[@]}\" --offline --config \$ROOT/private/config.toml --rank \$RANK --rendezvous 192.168.177.11:29845 --core-cache \$ROOT/cores --publisher-keys \$ROOT/private/development-publisher.json --trust-store \$ROOT/private/trust.toml --dangerously-accept-publisher local-development --dangerously-approve-key \$FPR --host 0.0.0.0 --port 18088 --served-model-name $JUDGE_MODEL --max-concurrency 4 --kv-cache-limit 12G --prefix-cache-disk-limit 0 --embedding-table-storage disk --no-embedding-table-resident-scales --embedding-table-cache-size 128M"
+CMD="ROOT=/home/lou/work/ds41-gb10-flare; cd \$ROOT; CORES=\$ROOT/cores; case \$(hostname -s) in gx10-f2be) RANK=0; [ -d \$ROOT/cores-local/models ] && CORES=\$ROOT/cores-local; ARGS=(\"\$CORES/models/superbolt-1214-exl3-fp8-dspark/gb10-tp2-202612162117\");; gx10-f27f) RANK=1; ARGS=();; esac; FPR=\$(cat \$ROOT/private/signer.sha256); exec /home/lou/.local/bin/flare-v0.7.5 run \"\${ARGS[@]}\" --offline --config \$ROOT/private/config.toml --rank \$RANK --rendezvous 192.168.177.11:29845 --core-cache \$CORES --publisher-keys \$ROOT/private/development-publisher.json --trust-store \$ROOT/private/trust.toml --dangerously-accept-publisher local-development --dangerously-approve-key \$FPR --host 0.0.0.0 --port 18088 --served-model-name $JUDGE_MODEL --max-concurrency 4 --kv-cache-limit 65536 --prefix-cache-disk-limit 0 --embedding-table-storage disk --no-embedding-table-resident-scales --embedding-table-cache-size 128M"
 
 cleanup() {
   echo "[SB-BATCH-JUDGE] Shutting down DeepSeek-V4.1-Flash-1214 on 2xGB10..."
@@ -21,10 +21,17 @@ trap cleanup EXIT
 
 echo "[SB-BATCH-JUDGE] Launching DeepSeek-V4.1-Flash-1214 on 2xGB10 (:18088)..."
 ssh -o BatchMode=yes gx10-worker "$CMD" > /tmp/ds41_batch_judge_r1.log 2>&1 &
+PID_R1=$!
 ssh -o BatchMode=yes gx10-head "$CMD" > /tmp/ds41_batch_judge_r0.log 2>&1 &
+PID_R0=$!
 
 HEALTHY=0
 for i in $(seq 1 900); do
+  if ! kill -0 "$PID_R0" 2>/dev/null || ! kill -0 "$PID_R1" 2>/dev/null; then
+    echo "[SB-BATCH-JUDGE] ERROR: Rank process exited early after $((i*2))s! Logs:"
+    tail -n 15 /tmp/ds41_batch_judge_r0.log /tmp/ds41_batch_judge_r1.log || true
+    exit 1
+  fi
   if curl -fsS --max-time 3 "http://192.168.0.140:18088/v1/models" 2>/dev/null | grep -q '"data"'; then
     echo "[SB-BATCH-JUDGE] DeepSeek-V4.1-Flash-1214 healthy after $((i*2))s!"
     HEALTHY=1
@@ -36,6 +43,17 @@ if [ "$HEALTHY" -ne 1 ]; then
   echo "[SB-BATCH-JUDGE] ERROR: DeepSeek-V4.1-Flash-1214 did not become healthy within 30m — aborting without writing bogus verdicts!"
   exit 1
 fi
+
+echo "[SB-BATCH-JUDGE] Running 1-token live generation smoke test on :18088..."
+SMOKE=$(curl -fsS --max-time 60 -H "Content-Type: application/json" \
+  -d "{\"model\":\"$JUDGE_MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with OK.\"}],\"max_tokens\":8,\"temperature\":0}" \
+  "$JUDGE_URL/chat/completions" || true)
+if ! echo "$SMOKE" | grep -q '"choices"'; then
+  echo "[SB-BATCH-JUDGE] ERROR: Smoke test failed (response: $SMOKE) — aborting cleanly without writing bogus verdicts!"
+  tail -n 15 /tmp/ds41_batch_judge_r0.log /tmp/ds41_batch_judge_r1.log || true
+  exit 1
+fi
+echo "[SB-BATCH-JUDGE] Smoke test PASSED! Starting batch trajectory grading..."
 
 for run_dir in "$REPO"/runs/terminal-bench-4.1/*; do
   [ -d "$run_dir/trajectories" ] || continue
