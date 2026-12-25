@@ -149,7 +149,7 @@ def call_one(server_url: str, model: str, api_key: str, messages: list[dict[str,
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
     )
-    with urllib.request.urlopen(req, timeout=180) as resp:
+    with urllib.request.urlopen(req, timeout=600) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     msg = data["choices"][0]["message"]
     out: list[tuple[str, dict[str, Any]]] = []
