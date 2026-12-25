@@ -177,7 +177,7 @@ def query_mrcr(
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
     )
     t0 = time.monotonic()
-    with urllib.request.urlopen(req, timeout=1800) as resp:
+    with urllib.request.urlopen(req, timeout=3600) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     elapsed = time.monotonic() - t0
     choice = data["choices"][0]
