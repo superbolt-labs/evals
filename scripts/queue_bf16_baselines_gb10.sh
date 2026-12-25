@@ -78,7 +78,7 @@ run_bf16_pair() {
 
   log "=== Launching BF16 Reference: ${alias} ==="
   stop_remote
-  ssh -o BatchMode=yes "$HOST" "mkdir -p /home/lou/work/eval_logs && LD_LIBRARY_PATH=${bin_dir} nohup ${bin_dir}/llama-server -m ${gguf_path} --alias ${alias} --host 0.0.0.0 --port ${PORT} -ngl 99 -fa 1 -c 524288 -np 1 -ctk f16 -ctv f16 --jinja ${extra_flags} >${srv_log} 2>&1 </dev/null &"
+  ssh -n -o BatchMode=yes "$HOST" "mkdir -p /home/lou/work/eval_logs && setsid env LD_LIBRARY_PATH=${bin_dir} ${bin_dir}/llama-server -m ${gguf_path} --alias ${alias} --host 0.0.0.0 --port ${PORT} -ngl 99 -fa 1 -c 524288 -np 1 -ctk f16 -ctv f16 --jinja ${extra_flags} >${srv_log} 2>&1 </dev/null &"
 
   local ready=0
   for i in $(seq 1 180); do
