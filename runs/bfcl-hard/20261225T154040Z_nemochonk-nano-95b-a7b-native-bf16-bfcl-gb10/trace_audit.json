@@ -1,0 +1,13 @@
+{
+  "suite": "bfcl_hard",
+  "verdict": "CLEAN_VALID",
+  "audited_at_utc": "2026-12-25T16:14:57.689732+00:00",
+  "total_items": 104,
+  "discrediting_count": 0,
+  "warning_count": 0,
+  "dataset_artifact_count": 0,
+  "summary_stats": {
+    "runtime_http_errors": 0
+  },
+  "findings": []
+}

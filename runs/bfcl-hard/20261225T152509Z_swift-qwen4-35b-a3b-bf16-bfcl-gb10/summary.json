@@ -1,0 +1,691 @@
+{
+  "dataset": "gorilla-llm/Berkeley-Function-Calling-Leaderboard@61fc0608cfd8",
+  "label": "swift-qwen4-35b-a3b-bf16-bfcl-gb10",
+  "model": "Swift-Qwen4-35B-A3B-BF16",
+  "overall_pass_rate_pct": 75.96,
+  "passed": 79,
+  "total": 104,
+  "splits": [
+    {
+      "split": "live_parallel_multiple",
+      "passed": 18,
+      "total": 24,
+      "pass_rate_pct": 75.0
+    },
+    {
+      "split": "live_multiple",
+      "passed": 27,
+      "total": 40,
+      "pass_rate_pct": 67.5
+    },
+    {
+      "split": "live_irrelevance",
+      "passed": 34,
+      "total": 40,
+      "pass_rate_pct": 85.0
+    }
+  ],
+  "details": [
+    {
+      "split": "live_parallel_multiple",
+      "passed": 18,
+      "total": 24,
+      "pass_rate_pct": 75.0,
+      "cases": [
+        {
+          "id": "live_parallel_multiple_0-0-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_1-1-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_2-2-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_3-2-1",
+          "passed": true,
+          "pred_calls": 3,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_4-3-0",
+          "passed": false,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_5-4-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_6-5-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_7-6-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_8-7-0",
+          "passed": false,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_9-8-0",
+          "passed": false,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_10-9-0",
+          "passed": false,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_11-10-0",
+          "passed": true,
+          "pred_calls": 3,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_12-10-1",
+          "passed": false,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_13-11-0",
+          "passed": false,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_14-12-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_15-13-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_16-14-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_17-15-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_18-16-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_19-16-1",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_20-17-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_21-18-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_22-19-0",
+          "passed": true,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_parallel_multiple_23-20-0",
+          "passed": true,
+          "pred_calls": 4,
+          "error": null
+        }
+      ]
+    },
+    {
+      "split": "live_multiple",
+      "passed": 27,
+      "total": 40,
+      "pass_rate_pct": 67.5,
+      "cases": [
+        {
+          "id": "live_multiple_0-0-0",
+          "passed": false,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_1-0-1",
+          "passed": false,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_2-1-0",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_3-2-0",
+          "passed": false,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_4-2-1",
+          "passed": false,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_5-3-0",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_6-3-1",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_7-3-2",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_8-4-0",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_9-4-1",
+          "passed": false,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_multiple_10-4-2",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_11-4-3",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_12-4-4",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_13-4-5",
+          "passed": false,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_14-4-6",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_15-4-7",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_16-4-8",
+          "passed": false,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_17-4-9",
+          "passed": false,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_multiple_18-4-10",
+          "passed": false,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_19-4-11",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_20-4-12",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_21-4-13",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_22-4-14",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_23-5-0",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_24-5-1",
+          "passed": false,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_25-6-0",
+          "passed": false,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_multiple_26-6-1",
+          "passed": false,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_multiple_27-7-0",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_28-8-0",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_29-9-0",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_30-10-0",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_31-10-1",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_32-10-2",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_33-10-3",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_34-11-0",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_35-11-1",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_36-12-0",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_37-13-0",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_multiple_38-14-0",
+          "passed": false,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_multiple_39-14-1",
+          "passed": true,
+          "pred_calls": 1,
+          "error": null
+        }
+      ]
+    },
+    {
+      "split": "live_irrelevance",
+      "passed": 34,
+      "total": 40,
+      "pass_rate_pct": 85.0,
+      "cases": [
+        {
+          "id": "live_irrelevance_0-0-0",
+          "passed": false,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_1-0-1",
+          "passed": false,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_2-0-2",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_3-0-3",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_4-0-4",
+          "passed": false,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_5-0-5",
+          "passed": false,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_6-0-6",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_7-0-7",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_8-0-8",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_9-0-9",
+          "passed": false,
+          "pred_calls": 2,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_10-1-0",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_11-1-1",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_12-2-0",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_13-2-1",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_14-2-2",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_15-2-3",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_16-2-4",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_17-2-5",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_18-2-6",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_19-2-7",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_20-2-8",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_21-2-9",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_22-2-10",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_23-2-11",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_24-2-12",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_25-2-13",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_26-2-14",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_27-2-15",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_28-2-16",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_29-2-17",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_30-2-18",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_31-2-19",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_32-2-20",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_33-2-21",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_34-2-22",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_35-2-23",
+          "passed": false,
+          "pred_calls": 1,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_36-2-24",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_37-2-25",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_38-2-26",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        },
+        {
+          "id": "live_irrelevance_39-2-27",
+          "passed": true,
+          "pred_calls": 0,
+          "error": null
+        }
+      ]
+    }
+  ],
+  "trace_audit": {
+    "suite": "bfcl_hard",
+    "verdict": "CLEAN_VALID",
+    "audited_at_utc": "2026-12-25T15:36:03.980176+00:00",
+    "total_items": 104,
+    "discrediting_count": 0,
+    "warning_count": 0,
+    "dataset_artifact_count": 0,
+    "summary_stats": {
+      "runtime_http_errors": 0
+    },
+    "findings": []
+  }
+}

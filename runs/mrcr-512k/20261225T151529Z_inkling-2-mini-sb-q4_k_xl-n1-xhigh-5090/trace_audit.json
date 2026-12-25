@@ -1,0 +1,25 @@
+{
+  "suite": "mrcr_512k",
+  "verdict": "DISCREDITED_PROCESS_ERROR",
+  "audited_at_utc": "2026-12-25T16:44:24.946843+00:00",
+  "total_items": 17,
+  "discrediting_count": 1,
+  "warning_count": 0,
+  "dataset_artifact_count": 0,
+  "summary_stats": {
+    "truncated_thinking": 1,
+    "template_immediate_eos": 0,
+    "runtime_http_errors": 0,
+    "bucket_miscalibrations": 0,
+    "known_dataset_artifacts": 0
+  },
+  "findings": [
+    {
+      "code": "TRUNCATED_THINKING",
+      "severity": "DISCREDITING",
+      "item_id": "row=29 (128k-256k)",
+      "message": "Completion truncated at 32,768 tokens (finish_reason=length, prefix=False, score=0.0%) before completing retrieved needle.",
+      "remediation": "Increase --max-tokens (recommend >=32768 for reasoning models) and rerun."
+    }
+  ]
+}
