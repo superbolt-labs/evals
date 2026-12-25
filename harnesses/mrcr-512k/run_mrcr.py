@@ -58,7 +58,12 @@ def load_stratified_rows(per_bucket: int, max_tokens_cap: int) -> list[dict[str,
     by_bucket: dict[str, list[dict[str, Any]]] = {name: [] for name, _, _ in BUCKETS}
     for idx in range(tbl.num_rows):
         prompt_raw = str(tbl["prompt"][idx].as_py())
-        est_tok = len(prompt_raw) // 4
+        # Fast pre-filter before JSON parsing (~4.4 content chars/tok + JSON overhead)
+        if len(prompt_raw) < 32768 * 3:
+            continue
+        msgs = json.loads(prompt_raw)
+        content_chars = sum(len(str(m.get("content") or "")) for m in msgs)
+        est_tok = int(content_chars / 4.4)
         if est_tok >= max_tokens_cap:
             continue
         for bname, lo, hi in BUCKETS:
@@ -67,7 +72,7 @@ def load_stratified_rows(per_bucket: int, max_tokens_cap: int) -> list[dict[str,
                     "row_idx": idx,
                     "bucket": bname,
                     "est_tokens": est_tok,
-                    "prompt_messages": json.loads(prompt_raw),
+                    "prompt_messages": msgs,
                     "answer": str(tbl["answer"][idx].as_py()),
                     "random_prefix": str(tbl["random_string_to_prepend"][idx].as_py()),
                     "n_needles": int(tbl["n_needles"][idx].as_py()),
@@ -87,7 +92,7 @@ def query_mrcr(
     api_key: str,
     messages: list[dict[str, Any]],
     *,
-    max_tokens: int = 8192,
+    max_tokens: int = 32768,
 ) -> dict[str, Any]:
     url = server_url.rstrip("/")
     if not url.endswith("/v1"):
@@ -107,11 +112,16 @@ def query_mrcr(
     with urllib.request.urlopen(req, timeout=1800) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     elapsed = time.monotonic() - t0
-    raw = str(data["choices"][0]["message"].get("content") or "")
+    choice = data["choices"][0]
+    msg = choice["message"]
+    raw = str(msg.get("content") or "")
+    reasoning = str(msg.get("reasoning_content") or "")
     clean = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL).strip()
     usage = data.get("usage") or {}
     return {
         "response": clean,
+        "finish_reason": str(choice.get("finish_reason") or ""),
+        "reasoning_chars": len(reasoning),
         "prompt_tokens": int(usage.get("prompt_tokens") or 0),
         "completion_tokens": int(usage.get("completion_tokens") or 0),
         "elapsed_sec": round(elapsed, 2),
@@ -126,7 +136,7 @@ def main() -> None:
     ap.add_argument("--per-bucket", type=int, default=4, help="Rows per context bucket (default: 4 x 4 buckets = 16 hard 8-needle tasks)")
     ap.add_argument("--bucket", default="", help="Optional single context bucket filter (e.g., 32k-64k, 64k-128k, 128k-256k, 256k-512k)")
     ap.add_argument("--max-context", type=int, default=524288, help="Max estimated prompt tokens to include (default: 524288)")
-    ap.add_argument("--max-tokens", type=int, default=8192, help="Max output tokens (supports reasoning traces)")
+    ap.add_argument("--max-tokens", type=int, default=32768, help="Max output tokens (supports full reasoning traces + retrieved needle)")
     ap.add_argument("--api-key", default="superbolt-local-key")
     args = ap.parse_args()
 
@@ -154,6 +164,8 @@ def main() -> None:
                 "n_needles": item["n_needles"],
                 "prompt_tokens": out["prompt_tokens"] or item["est_tokens"],
                 "completion_tokens": out["completion_tokens"],
+                "finish_reason": out.get("finish_reason", ""),
+                "reasoning_chars": out.get("reasoning_chars", 0),
                 "elapsed_sec": out["elapsed_sec"],
                 "mrcr_score": score,
                 "prefix_matched": out["response"].lstrip().startswith(item["random_prefix"]),
