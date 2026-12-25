@@ -239,6 +239,15 @@ def main() -> None:
         "splits": [{k: v for k, v in s.items() if k != "cases"} for s in splits],
         "details": splits,
     }
+    import sys as _sys
+    _qf_src = Path("/home/lou/Development/quant-factory/src")
+    if _qf_src.is_dir() and str(_qf_src) not in _sys.path:
+        _sys.path.insert(0, str(_qf_src))
+    from quant_factory.eval.trace_watchdog import audit_bfcl_summary, write_trace_audit
+
+    audit = audit_bfcl_summary(summary)
+    write_trace_audit(audit, out_dir)
+    summary["trace_audit"] = audit.to_dict()
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
     md = [
@@ -246,6 +255,7 @@ def main() -> None:
         "",
         f"- **Dataset:** `{BFCL_REPO}@{BFCL_REV}`",
         f"- **Overall Score:** **`{tot_pass}/{tot_n}` (`{overall:.1f}%`)**",
+        f"- **Trace-Integrity Watchdog:** **`{audit.verdict}`** (`{audit.discrediting_count}` errors — see [`TRACE_AUDIT.md`](TRACE_AUDIT.md))",
         "",
         "| Split | Passed | Total | Pass Rate |",
         "|---|---:|---:|---:|",
@@ -253,7 +263,7 @@ def main() -> None:
     for s in splits:
         md.append(f"| `{s['split']}` | **{s['passed']}** | {s['total']} | **`{s['pass_rate_pct']:.1f}%`** |")
     (out_dir / "REPORT.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    print(f"[SB-BFCL-HARD] Overall {args.label}: {tot_pass}/{tot_n} ({overall:.1f}%) -> {out_dir / 'REPORT.md'}")
+    print(f"[SB-BFCL-HARD] Overall {args.label}: {tot_pass}/{tot_n} ({overall:.1f}%) watchdog={audit.verdict} -> {out_dir / 'REPORT.md'}")
 
 
 if __name__ == "__main__":

@@ -345,6 +345,20 @@ def main() -> None:
             [sys.executable, str(HARNESS_DIR / "analyze_and_export.py"), "--run-dir", str(run_dir)],
             check=True,
         )
+        # Mandatory Factory Trace-Integrity Watchdog Audit
+        _qf_src = Path("/home/lou/Development/quant-factory/src")
+        if _qf_src.is_dir() and str(_qf_src) not in sys.path:
+            sys.path.insert(0, str(_qf_src))
+        from quant_factory.eval.trace_watchdog import audit_tb41_summary, write_trace_audit
+
+        _summary_path = run_dir / "summary.json"
+        if _summary_path.is_file():
+            _sdoc = json.loads(_summary_path.read_text(encoding="utf-8"))
+            _audit = audit_tb41_summary(_sdoc)
+            write_trace_audit(_audit, run_dir)
+            _sdoc["trace_audit"] = _audit.to_dict()
+            _summary_path.write_text(json.dumps(_sdoc, indent=2) + "\n", encoding="utf-8")
+            log(f"Trace-Integrity Watchdog: {_audit.verdict} (discrediting={_audit.discrediting_count}) -> {run_dir / 'TRACE_AUDIT.md'}")
     log(f"=== COMPLETE: {run_dir} ===")
 
 

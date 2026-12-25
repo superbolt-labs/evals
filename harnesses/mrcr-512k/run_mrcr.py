@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Official OpenAI MRCR (Multi-Round Co-reference Resolution — 8-Needle Hard Split, up to 512K).
+"""Official OpenAI MRCR (Multi-Round Co-reference Resolution — 8-Needle Hard Split, 32K -> 1M).
 
-Pinned dataset: openai/mrcr @ f4c69fae7cf8 (`8needle/8needle_0.parquet`, 400 rows).
-Stratifies tasks across 4 context-length buckets up to 512K tokens:
-  - 32K–64K   ([32768, 65536))
-  - 64K–128K  ([65536, 131072))
-  - 128K–256K ([131072, 262144))
-  - 256K–512K ([262144, 524288))
+Pinned dataset: openai/mrcr @ f4c69fae7cf8 (`8needle/8needle_0.parquet` + `8needle/8needle_1.parquet`).
 
-Uses OpenAI's EXACT official MRCR grading function:
-  1. Response MUST begin with `random_string_to_prepend` (otherwise score = 0.0).
-  2. Strip `random_string_to_prepend` from both prediction and ground truth.
-  3. Score = `difflib.SequenceMatcher(None, pred, answer).ratio()`.
+Factory-grade adaptive protocol:
+  1. Core Stratified Sweep across 32K-64K, 64K-128K, 128K-256K, 256K-512K (`max_tokens=32768`, temp=0.0).
+  2. Automatic 512K-1M Escalation (`--escalate-1m`): If the model aces 256K-512K (>=85.0% with 0 process
+     errors) and the inference server supports >512K context (auto-probed via `/props` or `--server-max-ctx`),
+     automatically runs the 512K-1M bucket!
+  3. Automatic +-50K Context-Cliff Bisection (`--bisect-cliff`): If a genuine retrieval breakdown occurs
+     (passing at lower context and genuinely failing at higher context — NOT truncation/HTTP/template error),
+     automatically bisects unseen rows from the 8-needle pool until `hi_fail_tok - lo_pass_tok <= 50,000`.
+  4. Mandatory Trace-Integrity Watchdog: Audits every row (`finish_reason`, `completion_tokens`, HTTP errors,
+     bucket calibration, known dataset artifacts) and writes `trace_audit.json` + `TRACE_AUDIT.md`.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import datetime as dt
 import difflib
 import json
 import re
+import sys
 import time
 import urllib.request
 from pathlib import Path
@@ -30,16 +32,27 @@ import pyarrow.parquet as pq
 from huggingface_hub import hf_hub_download
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+QF_SRC = Path("/home/lou/Development/quant-factory/src")
+if QF_SRC.is_dir() and str(QF_SRC) not in sys.path:
+    sys.path.insert(0, str(QF_SRC))
+
+from quant_factory.eval.trace_watchdog import (  # noqa: E402
+    KNOWN_MRCR_DATASET_ARTIFACTS,
+    audit_mrcr_summary,
+    write_trace_audit,
+)
+
 MRCR_REPO = "openai/mrcr"
 MRCR_REV = "f4c69fae7cf8"
-MRCR_FILE = "8needle/8needle_0.parquet"
+MRCR_FILES = ("8needle/8needle_0.parquet", "8needle/8needle_1.parquet")
 
-BUCKETS: list[tuple[str, int, int]] = [
+CORE_BUCKETS: list[tuple[str, int, int]] = [
     ("32k-64k", 32768, 65536),
     ("64k-128k", 65536, 131072),
     ("128k-256k", 131072, 262144),
     ("256k-512k", 262144, 524288),
 ]
+ESCALATION_BUCKET: tuple[str, int, int] = ("512k-1m", 524288, 1048576)
 
 
 def official_mrcr_grade(response: str, answer: str, random_prefix: str) -> float:
@@ -52,25 +65,32 @@ def official_mrcr_grade(response: str, answer: str, random_prefix: str) -> float
     return float(difflib.SequenceMatcher(None, pred_body, ans_body).ratio())
 
 
-def load_stratified_rows(per_bucket: int, max_tokens_cap: int) -> list[dict[str, Any]]:
-    path = hf_hub_download(MRCR_REPO, MRCR_FILE, repo_type="dataset", revision=MRCR_REV)
-    tbl = pq.read_table(path)
-    by_bucket: dict[str, list[dict[str, Any]]] = {name: [] for name, _, _ in BUCKETS}
-    for idx in range(tbl.num_rows):
-        prompt_raw = str(tbl["prompt"][idx].as_py())
-        # Fast pre-filter before JSON parsing (~4.4 content chars/tok + JSON overhead)
-        if len(prompt_raw) < 32768 * 3:
+def load_mrcr_pool(max_tokens_cap: int = 1048576) -> list[dict[str, Any]]:
+    """Load all 8-needle candidate rows from both pinned OpenAI MRCR shards with calibrated token estimates."""
+    pool: list[dict[str, Any]] = []
+    global_offset = 0
+    for shard_idx, fname in enumerate(MRCR_FILES):
+        try:
+            path = hf_hub_download(MRCR_REPO, fname, repo_type="dataset", revision=MRCR_REV)
+        except Exception:
+            if shard_idx == 0:
+                raise
             continue
-        msgs = json.loads(prompt_raw)
-        content_chars = sum(len(str(m.get("content") or "")) for m in msgs)
-        est_tok = int(content_chars / 4.4)
-        if est_tok >= max_tokens_cap:
-            continue
-        for bname, lo, hi in BUCKETS:
-            if lo <= est_tok < hi and len(by_bucket[bname]) < per_bucket:
-                by_bucket[bname].append({
-                    "row_idx": idx,
-                    "bucket": bname,
+        tbl = pq.read_table(path)
+        for idx in range(tbl.num_rows):
+            prompt_raw = str(tbl["prompt"][idx].as_py())
+            if len(prompt_raw) < 32768 * 3:
+                continue
+            msgs = json.loads(prompt_raw)
+            content_chars = sum(len(str(m.get("content") or "")) for m in msgs)
+            est_tok = int(content_chars / 4.4)
+            if est_tok < 32768 or est_tok >= max_tokens_cap:
+                continue
+            pool.append(
+                {
+                    "shard": fname,
+                    "row_idx": global_offset + idx,
+                    "shard_row_idx": idx,
                     "est_tokens": est_tok,
                     "prompt_messages": msgs,
                     "answer": str(tbl["answer"][idx].as_py()),
@@ -78,12 +98,46 @@ def load_stratified_rows(per_bucket: int, max_tokens_cap: int) -> list[dict[str,
                     "n_needles": int(tbl["n_needles"][idx].as_py()),
                     "desired_msg_index": int(tbl["desired_msg_index"][idx].as_py()),
                     "total_messages": int(tbl["total_messages"][idx].as_py()),
-                })
+                }
+            )
+        global_offset += tbl.num_rows
+    return pool
+
+
+def select_bucket_rows(
+    pool: list[dict[str, Any]],
+    buckets: list[tuple[str, int, int]],
+    per_bucket: int,
+    *,
+    exclude_row_ids: set[int] | None = None,
+    max_prompt_tokens: int = 1048576,
+) -> list[dict[str, Any]]:
+    excl = exclude_row_ids or set()
+    by_bucket: dict[str, list[dict[str, Any]]] = {name: [] for name, _, _ in buckets}
+    for item in pool:
+        if item["row_idx"] in excl or item["est_tokens"] >= max_prompt_tokens:
+            continue
+        for bname, lo, hi in buckets:
+            if lo <= item["est_tokens"] < hi and len(by_bucket[bname]) < per_bucket:
+                by_bucket[bname].append({**item, "bucket": bname})
                 break
     selected: list[dict[str, Any]] = []
-    for bname, _, _ in BUCKETS:
+    for bname, _, _ in buckets:
         selected.extend(by_bucket[bname])
     return selected
+
+
+def probe_server_n_ctx(server_url: str) -> int | None:
+    """Auto-detect llama-server configured context window (`n_ctx`) via `/props`."""
+    base = server_url.rstrip("/").removesuffix("/v1")
+    try:
+        with urllib.request.urlopen(f"{base}/props", timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        dgs = data.get("default_generation_settings") or {}
+        n_ctx = dgs.get("n_ctx") or data.get("n_ctx")
+        return int(n_ctx) if n_ctx else None
+    except Exception:
+        return None
 
 
 def query_mrcr(
@@ -128,22 +182,206 @@ def query_mrcr(
     }
 
 
+def _eval_one_row(
+    item: dict[str, Any],
+    *,
+    server: str,
+    model: str,
+    api_key: str,
+    max_tokens: int,
+    phase: str,
+) -> dict[str, Any]:
+    try:
+        out = query_mrcr(server, model, api_key, item["prompt_messages"], max_tokens=max_tokens)
+        score = round(official_mrcr_grade(out["response"], item["answer"], item["random_prefix"]), 4)
+        rec = {
+            "phase": phase,
+            "shard": item.get("shard", MRCR_FILES[0]),
+            "row_idx": item["row_idx"],
+            "bucket": item["bucket"],
+            "n_needles": item["n_needles"],
+            "prompt_tokens": out["prompt_tokens"] or item["est_tokens"],
+            "completion_tokens": out["completion_tokens"],
+            "finish_reason": out.get("finish_reason", ""),
+            "reasoning_chars": out.get("reasoning_chars", 0),
+            "elapsed_sec": out["elapsed_sec"],
+            "mrcr_score": score,
+            "prefix_matched": out["response"].lstrip().startswith(item["random_prefix"]),
+            "error": None,
+        }
+    except Exception as exc:
+        rec = {
+            "phase": phase,
+            "shard": item.get("shard", MRCR_FILES[0]),
+            "row_idx": item["row_idx"],
+            "bucket": item["bucket"],
+            "n_needles": item["n_needles"],
+            "prompt_tokens": item["est_tokens"],
+            "completion_tokens": 0,
+            "finish_reason": "error",
+            "reasoning_chars": 0,
+            "elapsed_sec": 0.0,
+            "mrcr_score": 0.0,
+            "prefix_matched": False,
+            "error": str(exc)[:240],
+        }
+    return rec
+
+
+def _is_process_error_row(r: dict[str, Any], max_tokens: int) -> bool:
+    if r.get("error"):
+        return True
+    ctok = int(r.get("completion_tokens") or 0)
+    finish = str(r.get("finish_reason") or "").lower()
+    score = float(r.get("mrcr_score") or 0.0)
+    prefix = bool(r.get("prefix_matched", False))
+    if ctok <= 1 and score == 0.0:
+        return True
+    if finish == "length" or (ctok >= max_tokens and (not prefix or score < 0.98)):
+        return True
+    return False
+
+
+def _run_cliff_bisection(
+    *,
+    pool: list[dict[str, Any]],
+    completed_rows: list[dict[str, Any]],
+    seen_row_ids: set[int],
+    server: str,
+    model: str,
+    api_key: str,
+    max_tokens: int,
+    max_prompt_tokens: int,
+    target_window_tok: int = 50000,
+    pass_threshold: float = 0.80,
+    max_steps: int = 6,
+) -> dict[str, Any]:
+    """Pinpoint the exact context breakdown cliff within +-50K tokens using clean traces only."""
+    clean_rows = [
+        r
+        for r in completed_rows
+        if not _is_process_error_row(r, max_tokens)
+        and int(r.get("row_idx", -1)) not in KNOWN_MRCR_DATASET_ARTIFACTS
+    ]
+    clean_passes = [r for r in clean_rows if float(r["mrcr_score"]) >= pass_threshold]
+    clean_fails = [r for r in clean_rows if float(r["mrcr_score"]) < pass_threshold]
+
+    if not clean_passes or not clean_fails:
+        return {
+            "triggered": False,
+            "reason": "no_genuine_cliff_detected" if not clean_fails else "no_clean_passing_anchor",
+            "rows": [],
+        }
+
+    # Find highest clean pass below lowest clean fail (genuine breakdown cliff)
+    lo_pass_tok = max(int(r["prompt_tokens"]) for r in clean_passes)
+    fails_above = [int(r["prompt_tokens"]) for r in clean_fails if int(r["prompt_tokens"]) > lo_pass_tok]
+    if not fails_above:
+        # Handle non-monotonic case: use lowest clean fail and highest clean pass below it
+        hi_fail_tok = min(int(r["prompt_tokens"]) for r in clean_fails)
+        passes_below = [int(r["prompt_tokens"]) for r in clean_passes if int(r["prompt_tokens"]) < hi_fail_tok]
+        if not passes_below:
+            return {"triggered": False, "reason": "non_monotonic_no_bracket", "rows": []}
+        lo_pass_tok = max(passes_below)
+    else:
+        hi_fail_tok = min(fails_above)
+
+    bisect_rows: list[dict[str, Any]] = []
+    print(
+        f"[SB-MRCR-BISECT] Genuine breakdown detected between {lo_pass_tok:,} tok (PASS) and {hi_fail_tok:,} tok (FAIL) "
+        f"(width={hi_fail_tok - lo_pass_tok:,} tok). Bisecting to <= {target_window_tok:,} tok...",
+        flush=True,
+    )
+
+    for step in range(1, max_steps + 1):
+        width = hi_fail_tok - lo_pass_tok
+        if width <= target_window_tok:
+            break
+        mid = (lo_pass_tok + hi_fail_tok) // 2
+        candidates = [
+            item
+            for item in pool
+            if item["row_idx"] not in seen_row_ids
+            and item["row_idx"] not in KNOWN_MRCR_DATASET_ARTIFACTS
+            and lo_pass_tok < item["est_tokens"] < hi_fail_tok
+            and item["est_tokens"] < max_prompt_tokens
+        ]
+        if not candidates:
+            print(f"[SB-MRCR-BISECT] No remaining unseen rows in ({lo_pass_tok:,}, {hi_fail_tok:,}); stopping.", flush=True)
+            break
+        best = min(candidates, key=lambda it: abs(it["est_tokens"] - mid))
+        seen_row_ids.add(best["row_idx"])
+        probe_item = {**best, "bucket": f"bisect-{mid // 1024}k"}
+        print(
+            f"[SB-MRCR-BISECT] Step {step}/{max_steps}: midpoint~{mid:,} -> row={best['row_idx']} (~{best['est_tokens']:,} tok)...",
+            flush=True,
+        )
+        rec = _eval_one_row(
+            probe_item,
+            server=server,
+            model=model,
+            api_key=api_key,
+            max_tokens=max_tokens,
+            phase="cliff_bisection",
+        )
+        bisect_rows.append(rec)
+        print(
+            f"  -> bisect mrcr_score={rec['mrcr_score']*100:.1f}% (prefix={rec['prefix_matched']}, "
+            f"finish={rec['finish_reason']}, {rec['prompt_tokens']:,} tok, {rec['elapsed_sec']}s)",
+            flush=True,
+        )
+        if _is_process_error_row(rec, max_tokens):
+            print("[SB-MRCR-BISECT] Process error hit during bisection — halting bisection so watchdog flags it.", flush=True)
+            break
+        ptok = int(rec["prompt_tokens"])
+        if float(rec["mrcr_score"]) >= pass_threshold:
+            lo_pass_tok = max(lo_pass_tok, ptok)
+        else:
+            hi_fail_tok = min(hi_fail_tok, ptok)
+
+    final_width = max(0, hi_fail_tok - lo_pass_tok)
+    return {
+        "triggered": True,
+        "lo_pass_tok": lo_pass_tok,
+        "hi_fail_tok": hi_fail_tok,
+        "window_width_tok": final_width,
+        "pinpointed_within_50k": final_width <= target_window_tok,
+        "rows": bisect_rows,
+    }
+
+
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Run Official OpenAI MRCR 8-Needle Long-Context Suite (32K -> 512K).")
+    ap = argparse.ArgumentParser(description="Run Adaptive Official OpenAI MRCR 8-Needle Suite (32K -> 512K -> 1M + +-50K Cliff Bisection + Trace Watchdog).")
     ap.add_argument("--server", required=True)
     ap.add_argument("--model", required=True)
     ap.add_argument("--label", required=True)
-    ap.add_argument("--per-bucket", type=int, default=4, help="Rows per context bucket (default: 4 x 4 buckets = 16 hard 8-needle tasks)")
-    ap.add_argument("--bucket", default="", help="Optional single context bucket filter (e.g., 32k-64k, 64k-128k, 128k-256k, 256k-512k)")
-    ap.add_argument("--max-context", type=int, default=524288, help="Max estimated prompt tokens to include (default: 524288)")
+    ap.add_argument("--per-bucket", type=int, default=4, help="Rows per context bucket (default: 4)")
+    ap.add_argument("--bucket", default="", help="Optional single context bucket filter (e.g., 32k-64k, 512k-1m)")
+    ap.add_argument("--max-context", type=int, default=524288, help="Core max prompt tokens (default: 524288; escalation probes up to 1M)")
+    ap.add_argument("--server-max-ctx", type=int, default=0, help="Override detected server context window (0 = auto-probe /props)")
     ap.add_argument("--max-tokens", type=int, default=32768, help="Max output tokens (supports full reasoning traces + retrieved needle)")
+    ap.add_argument("--escalate-1m", action=argparse.BooleanOptionalAction, default=True, help="Auto-run 512K-1M bucket if 256K-512K >= 85%%")
+    ap.add_argument("--escalate-threshold-pct", type=float, default=85.0, help="Min 256K-512K avg score to escalate to 512K-1M")
+    ap.add_argument("--bisect-cliff", action=argparse.BooleanOptionalAction, default=True, help="Auto-bisect genuine context breakdown within +-50K tokens")
+    ap.add_argument("--bisect-window-tok", type=int, default=50000, help="Target bisection precision width in tokens (default: 50000)")
     ap.add_argument("--api-key", default="superbolt-local-key")
     args = ap.parse_args()
 
-    rows = load_stratified_rows(args.per_bucket, args.max_context)
+    detected_n_ctx = args.server_max_ctx or probe_server_n_ctx(args.server) or args.max_context
+    pool = load_mrcr_pool(max_tokens_cap=1048576)
+
     if args.bucket.strip():
         allowed = {b.strip() for b in args.bucket.split(",") if b.strip()}
-        rows = [r for r in rows if r["bucket"] in allowed]
+        all_b = CORE_BUCKETS + [ESCALATION_BUCKET]
+        target_buckets = [b for b in all_b if b[0] in allowed]
+        cap = max(b[2] for b in target_buckets) if target_buckets else args.max_context
+    else:
+        target_buckets = CORE_BUCKETS
+        cap = min(args.max_context, max(65536, detected_n_ctx - args.max_tokens))
+
+    rows = select_bucket_rows(pool, target_buckets, args.per_bucket, max_prompt_tokens=cap)
+    seen_row_ids: set[int] = {int(r["row_idx"]) for r in rows}
+
     ts = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
     out_dir = REPO_ROOT / "runs" / "mrcr-512k" / f"{ts}_{args.label}"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -155,80 +393,156 @@ def main() -> None:
             f"(~{item['est_tokens']:,} tok, 8 needles)...",
             flush=True,
         )
-        try:
-            out = query_mrcr(args.server, args.model, args.api_key, item["prompt_messages"], max_tokens=args.max_tokens)
-            score = round(official_mrcr_grade(out["response"], item["answer"], item["random_prefix"]), 4)
-            rec = {
-                "row_idx": item["row_idx"],
-                "bucket": item["bucket"],
-                "n_needles": item["n_needles"],
-                "prompt_tokens": out["prompt_tokens"] or item["est_tokens"],
-                "completion_tokens": out["completion_tokens"],
-                "finish_reason": out.get("finish_reason", ""),
-                "reasoning_chars": out.get("reasoning_chars", 0),
-                "elapsed_sec": out["elapsed_sec"],
-                "mrcr_score": score,
-                "prefix_matched": out["response"].lstrip().startswith(item["random_prefix"]),
-                "error": None,
-            }
-        except Exception as exc:
-            rec = {
-                "row_idx": item["row_idx"],
-                "bucket": item["bucket"],
-                "n_needles": item["n_needles"],
-                "prompt_tokens": item["est_tokens"],
-                "completion_tokens": 0,
-                "elapsed_sec": 0.0,
-                "mrcr_score": 0.0,
-                "prefix_matched": False,
-                "error": str(exc)[:240],
-            }
+        rec = _eval_one_row(
+            item,
+            server=args.server,
+            model=args.model,
+            api_key=args.api_key,
+            max_tokens=args.max_tokens,
+            phase="core",
+        )
         results.append(rec)
-        print(f"  -> mrcr_score={rec['mrcr_score']*100:.1f}% (prefix={rec['prefix_matched']}, {rec['prompt_tokens']:,} tok, {rec['elapsed_sec']}s)", flush=True)
+        print(
+            f"  -> mrcr_score={rec['mrcr_score']*100:.1f}% (prefix={rec['prefix_matched']}, "
+            f"finish={rec['finish_reason']}, {rec['prompt_tokens']:,} tok, {rec['elapsed_sec']}s)",
+            flush=True,
+        )
 
+    # Stage 2: Automatic 512K -> 1M Escalation if model aces 256K-512K!
+    escalation_info: dict[str, Any] = {"status": "not_triggered", "server_n_ctx": detected_n_ctx}
+    if args.escalate_1m and not args.bucket.strip():
+        b512 = [r for r in results if r["bucket"] == "256k-512k"]
+        b512_errs = [r for r in b512 if _is_process_error_row(r, args.max_tokens)]
+        b512_avg = (sum(float(r["mrcr_score"]) for r in b512) / len(b512) * 100.0) if b512 else 0.0
+        if b512 and not b512_errs and b512_avg >= args.escalate_threshold_pct:
+            usable_1m_cap = detected_n_ctx - args.max_tokens
+            if usable_1m_cap > 560000:
+                esc_rows = select_bucket_rows(
+                    pool,
+                    [ESCALATION_BUCKET],
+                    args.per_bucket,
+                    exclude_row_ids=seen_row_ids,
+                    max_prompt_tokens=usable_1m_cap,
+                )
+                print(
+                    f"[SB-MRCR-1M] Model ACED 256k-512k ({b512_avg:.1f}% >= {args.escalate_threshold_pct:.0f}%) "
+                    f"and server supports {detected_n_ctx:,} ctx -> escalating to 512k-1m ({len(esc_rows)} rows)!",
+                    flush=True,
+                )
+                for j, item in enumerate(esc_rows, start=1):
+                    seen_row_ids.add(int(item["row_idx"]))
+                    print(
+                        f"[SB-MRCR-1M] ({j}/{len(esc_rows)}) row={item['row_idx']} bucket=512k-1m (~{item['est_tokens']:,} tok)...",
+                        flush=True,
+                    )
+                    rec = _eval_one_row(
+                        item,
+                        server=args.server,
+                        model=args.model,
+                        api_key=args.api_key,
+                        max_tokens=args.max_tokens,
+                        phase="escalation_1m",
+                    )
+                    results.append(rec)
+                    print(
+                        f"  -> 1M mrcr_score={rec['mrcr_score']*100:.1f}% (prefix={rec['prefix_matched']}, "
+                        f"finish={rec['finish_reason']}, {rec['prompt_tokens']:,} tok, {rec['elapsed_sec']}s)",
+                        flush=True,
+                    )
+                escalation_info = {
+                    "status": "completed",
+                    "server_n_ctx": detected_n_ctx,
+                    "trigger_256k_512k_pct": round(b512_avg, 2),
+                    "rows_evaluated": len(esc_rows),
+                }
+            else:
+                escalation_info = {
+                    "status": "ELIGIBLE_NEEDS_1M_CONTEXT_SLOT",
+                    "server_n_ctx": detected_n_ctx,
+                    "trigger_256k_512k_pct": round(b512_avg, 2),
+                    "note": "Model aced 256k-512k (>=85%); restart server with -c 1048576 to measure 512k-1m bucket.",
+                }
+                print(f"[SB-MRCR-1M] {escalation_info['note']}", flush=True)
+
+    # Stage 3: Automatic +-50K Context-Cliff Bisection on genuine breakdown
+    cliff_bisection: dict[str, Any] = {"triggered": False, "rows": []}
+    if args.bisect_cliff and not args.bucket.strip():
+        bisect_cap = max(65536, detected_n_ctx - args.max_tokens)
+        cliff_bisection = _run_cliff_bisection(
+            pool=pool,
+            completed_rows=results,
+            seen_row_ids=seen_row_ids,
+            server=args.server,
+            model=args.model,
+            api_key=args.api_key,
+            max_tokens=args.max_tokens,
+            max_prompt_tokens=bisect_cap,
+            target_window_tok=args.bisect_window_tok,
+        )
+
+    all_bucket_defs = CORE_BUCKETS + [ESCALATION_BUCKET]
     bucket_avgs: dict[str, float] = {}
-    for bname, _, _ in BUCKETS:
+    for bname, _, _ in all_bucket_defs:
         b_rows = [r for r in results if r["bucket"] == bname]
         if b_rows:
             bucket_avgs[bname] = round(sum(r["mrcr_score"] for r in b_rows) / len(b_rows) * 100.0, 2)
     overall = round(sum(r["mrcr_score"] for r in results) / len(results) * 100.0, 2) if results else 0.0
 
-    summary = {
+    summary: dict[str, Any] = {
         "dataset": f"{MRCR_REPO}@{MRCR_REV}",
-        "split": MRCR_FILE,
+        "splits": list(MRCR_FILES),
         "label": args.label,
         "model": args.model,
+        "max_tokens": args.max_tokens,
+        "server_n_ctx": detected_n_ctx,
         "overall_mrcr_pct": overall,
         "bucket_avg_pct": bucket_avgs,
+        "escalation_1m": escalation_info,
+        "cliff_bisection": cliff_bisection,
         "results": results,
     }
+
+    # Stage 4: Mandatory Factory Trace-Integrity Watchdog Audit
+    audit = audit_mrcr_summary(summary)
+    write_trace_audit(audit, out_dir)
+    summary["trace_audit"] = audit.to_dict()
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
     md = [
-        f"# Official OpenAI MRCR (8-Needle, `32K → 512K`) — `{args.label}`",
+        f"# Official OpenAI MRCR (8-Needle, Adaptive `32K → 1M`) — `{args.label}`",
         "",
-        f"- **Dataset:** `{MRCR_REPO}@{MRCR_REV}` (`{MRCR_FILE}`)",
-        f"- **Overall MRCR 8-Needle Score:** **`{overall:.1f}%`**",
-        "",
-        "| Context Bucket | Avg MRCR Score | Tasks |",
-        "|---|---:|---:|",
+        f"- **Dataset:** `{MRCR_REPO}@{MRCR_REV}` (`8needle_0 + 8needle_1`)",
+        f"- **Overall MRCR 8-Needle Score:** **`{overall:.1f}%`** (`max_tokens={args.max_tokens}`, server `n_ctx={detected_n_ctx:,}`)",
+        f"- **Trace-Integrity Watchdog:** **`{audit.verdict}`** (`{audit.discrediting_count}` discrediting errors, `{audit.warning_count}` warnings, `{audit.dataset_artifact_count}` known dataset artifacts — see [`TRACE_AUDIT.md`](TRACE_AUDIT.md))",
+        f"- **512K → 1M Escalation:** `{escalation_info.get('status')}`",
     ]
+    if cliff_bisection.get("triggered"):
+        md.append(
+            f"- **Context-Cliff Bisection (±50K):** Holds through **`{cliff_bisection['lo_pass_tok']:,}` tok**, "
+            f"breaks down by **`{cliff_bisection['hi_fail_tok']:,}` tok** (width `{cliff_bisection['window_width_tok']:,}` tok, "
+            f"pinpointed≤50K: `{cliff_bisection['pinpointed_within_50k']}`)"
+        )
+    md.extend(["", "| Context Bucket | Avg MRCR Score | Tasks |", "|---|---:|---:|"])
     for bname, avg in bucket_avgs.items():
         cnt = sum(1 for r in results if r["bucket"] == bname)
         md.append(f"| `{bname}` | **`{avg:.1f}%`** | {cnt} |")
     md.extend([
         "",
-        "| Row | Bucket | Prompt Tokens | Prefix Match | MRCR Score | Latency | Status |",
-        "|---:|---|---:|---|---:|---:|---|",
+        "| Phase | Row | Bucket | Prompt Tokens | Comp Tokens | Finish | Prefix | MRCR Score | Latency | Status |",
+        "|---|---:|---|---:|---:|---|---|---:|---:|---|",
     ])
-    for r in results:
-        st = "OK" if not r["error"] else f"ERR: {r['error'][:50]}"
+    for r in results + list(cliff_bisection.get("rows") or []):
+        st = "OK" if not r["error"] else f"ERR: {r['error'][:40]}"
         md.append(
-            f"| `{r['row_idx']}` | `{r['bucket']}` | `{r['prompt_tokens']:,}` | "
-            f"`{r['prefix_matched']}` | **`{r['mrcr_score']*100:.1f}%`** | {r['elapsed_sec']}s | {st} |"
+            f"| `{r.get('phase', 'core')}` | `{r['row_idx']}` | `{r['bucket']}` | `{r['prompt_tokens']:,}` | "
+            f"`{r['completion_tokens']:,}` | `{r.get('finish_reason', '')}` | `{r['prefix_matched']}` | "
+            f"**`{r['mrcr_score']*100:.1f}%`** | {r['elapsed_sec']}s | {st} |"
         )
     (out_dir / "REPORT.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    print(f"[SB-MRCR] Complete: overall={overall:.1f}% buckets={bucket_avgs} -> {out_dir / 'REPORT.md'}")
+    print(
+        f"[SB-MRCR] Complete: overall={overall:.1f}% buckets={bucket_avgs} "
+        f"watchdog={audit.verdict} (discrediting={audit.discrediting_count}) -> {out_dir / 'REPORT.md'}"
+    )
 
 
 if __name__ == "__main__":
