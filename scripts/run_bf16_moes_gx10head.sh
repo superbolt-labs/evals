@@ -86,7 +86,7 @@ run_bf16_job() {
   ssh -n -o BatchMode=yes "$HOST" "mkdir -p /home/lou/work/eval_logs; setsid -f env LD_LIBRARY_PATH=${bin_dir} ${bin_dir}/llama-server -m ${gguf_path} --alias ${alias} --host 0.0.0.0 --port ${PORT} -ngl 99 -fa 1 -c 524288 -np 1 -ctk f16 -ctv f16 --jinja ${extra_flags} >${srv_log} 2>&1 </dev/null" >/dev/null 2>&1
 
   local ready=0
-  for i in $(seq 1 180); do
+  for i in $(seq 1 450); do
     if curl -fsS --max-time 2 "${SERVER_URL}/health" 2>/dev/null | grep -q '"ok"'; then
       log "${alias} healthy after $((i*2))s"
       ready=1
@@ -125,17 +125,17 @@ run_bf16_job() {
   stop_remote
 }
 
-# 1. Nemotron-Labs-Cascade-3-30B-A3B (Full BF16 MoE 3.5B active, 59 GiB)
+# 1. Clean 600s-timeout Muse-Glimmer-1.5-30B-BF16 BFCL Hard Live (0 timeouts!)
 run_bf16_job \
-  "nvidia/Nemotron-Labs-Cascade-3-30B-A3B" \
-  "superbolt-labs/Nemotron-Labs-Cascade-3-30B-A3B-GGUF" \
-  "Nemotron-Labs-Cascade-3-30B-A3B-BF16" \
-  "nemotron-cascade-3-30b-a3b-bf16-n1-gb10" \
+  "meta-models/Muse-Glimmer-1.5-30B" \
+  "superbolt-labs/Muse-Glimmer-1.5-30B-GGUF" \
+  "Muse-Glimmer-1.5-30B-BF16" \
+  "muse-glimmer-1.5-30b-bf16-clean600s-n1-gb10" \
   "/home/lou/src/llama.cpp-muse-glimmer-1p5/build/bin" \
-  "/mnt/truenas-models-fast/superbolt-gguf/Nemotron-Labs-Cascade-3-30B-A3B/Nemotron-Labs-Cascade-3-30B-A3B-BF16.gguf" \
-  "--spec-type ngram-map-k" "1" || true
+  "/mnt/truenas-models-fast/superbolt-gguf/Muse-Glimmer-1.5-30B/Muse-Glimmer-1.5-30B-BF16.gguf" \
+  "--spec-type ngram-mod" "0" || true
 
-# 2. Swift-Qwen4-35B-A3B (Full BF16 MoE 3B active + Lossless BF16 Engram + Native MTP)
+# 2. Swift-Qwen4-35B-A3B (Full BF16 MoE 3B active + Lossless BF16 Engram + Native MTP, Q8_0 KV so 105 GiB + KV fits 121 GiB!)
 run_bf16_job \
   "ukisai/Swift-Qwen4-35B-A3B" \
   "superbolt-labs/Swift-Qwen4-35B-A3B-GGUF" \
@@ -154,16 +154,6 @@ run_bf16_job \
   "/home/lou/src/llama.cpp-nemochonk/build/bin" \
   "/mnt/truenas-models-fast/superbolt-gguf/NemoChonk-Nano-95B-A7B-Preview/NemoChonk-Nano-95B-A7B-Preview-native-MXFP4-BF16.gguf" \
   "-md /mnt/truenas-models-fast/superbolt-gguf/NemoChonk-Nano-95B-A7B-Preview/mtp-NemoChonk-Nano-95B-A7B-Preview-native-BF16.gguf -ngld 99 --spec-type draft-mtp --spec-draft-n-max 3" "1" || true
-
-# 4. Clean 600s-timeout retry of Muse-Glimmer-1.5-30B-BF16 BFCL Hard Live (0 timeouts!)
-run_bf16_job \
-  "meta-models/Muse-Glimmer-1.5-30B" \
-  "superbolt-labs/Muse-Glimmer-1.5-30B-GGUF" \
-  "Muse-Glimmer-1.5-30B-BF16" \
-  "muse-glimmer-1.5-30b-bf16-clean600s-n1-gb10" \
-  "/home/lou/src/llama.cpp-muse-glimmer-1p5/build/bin" \
-  "/mnt/truenas-models-fast/superbolt-gguf/Muse-Glimmer-1.5-30B/Muse-Glimmer-1.5-30B-BF16.gguf" \
-  "--spec-type ngram-mod" "0" || true
 
 cd "$REPO"
 git add runs/
