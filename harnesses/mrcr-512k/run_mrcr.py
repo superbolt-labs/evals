@@ -112,18 +112,32 @@ def select_bucket_rows(
     exclude_row_ids: set[int] | None = None,
     max_prompt_tokens: int = 1048576,
 ) -> list[dict[str, Any]]:
+    """Select `per_bucket` rows uniformly spread across each bucket's full token span (not bunched at the low end)."""
     excl = exclude_row_ids or set()
-    by_bucket: dict[str, list[dict[str, Any]]] = {name: [] for name, _, _ in buckets}
-    for item in pool:
-        if item["row_idx"] in excl or item["est_tokens"] >= max_prompt_tokens:
-            continue
-        for bname, lo, hi in buckets:
-            if lo <= item["est_tokens"] < hi and len(by_bucket[bname]) < per_bucket:
-                by_bucket[bname].append({**item, "bucket": bname})
-                break
     selected: list[dict[str, Any]] = []
-    for bname, _, _ in buckets:
-        selected.extend(by_bucket[bname])
+    for bname, lo, hi in buckets:
+        cands = sorted(
+            (
+                item
+                for item in pool
+                if item["row_idx"] not in excl
+                and lo <= item["est_tokens"] < min(hi, max_prompt_tokens)
+            ),
+            key=lambda it: it["est_tokens"],
+        )
+        if not cands:
+            continue
+        if len(cands) <= per_bucket:
+            picks = cands
+        elif per_bucket == 1:
+            picks = [cands[len(cands) // 2]]
+        else:
+            # Evenly spaced quantiles across the full bucket span (e.g. 280K, 350K, 420K, 490K for 256K-512K)
+            indices = sorted({round(i * (len(cands) - 1) / (per_bucket - 1)) for i in range(per_bucket)})
+            picks = [cands[idx] for idx in indices]
+        for item in picks:
+            excl = excl | {int(item["row_idx"])}
+            selected.append({**item, "bucket": bname})
     return selected
 
 
