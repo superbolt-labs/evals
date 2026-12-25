@@ -9,7 +9,7 @@ python harnesses/terminal-bench-4.1/run_tb41.py \
   --server "$SERVER_URL" \
   --model "$MODEL_ID" \
   --label muse-glimmer-1.5-30b-sb-q4_k_xl-n1-xhigh-5090 \
-  --subset stratified20 \
+  --subset full63_cpu \
   --context-window 262144 \
   --compact-at 190000 \
   --keep-recent 24000 \
