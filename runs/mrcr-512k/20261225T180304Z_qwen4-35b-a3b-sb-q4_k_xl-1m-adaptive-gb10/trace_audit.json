@@ -1,0 +1,17 @@
+{
+  "suite": "mrcr_512k",
+  "verdict": "CLEAN_VALID",
+  "audited_at_utc": "2026-12-25T19:09:50.620676+00:00",
+  "total_items": 16,
+  "discrediting_count": 0,
+  "warning_count": 0,
+  "dataset_artifact_count": 0,
+  "summary_stats": {
+    "truncated_thinking": 0,
+    "template_immediate_eos": 0,
+    "runtime_http_errors": 0,
+    "bucket_miscalibrations": 0,
+    "known_dataset_artifacts": 0
+  },
+  "findings": []
+}
