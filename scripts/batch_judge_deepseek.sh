@@ -68,4 +68,11 @@ cd "$REPO"
 git add runs/
 git commit -m "Add DeepSeek-V4.1-Flash-1214 batch LLM-as-a-Judge verdicts" 2>/dev/null || true
 git push origin main 2>/dev/null || true
-echo "[SB-BATCH-JUDGE] === ALL RUNS GRADED & COMMITTED ==="
+
+echo "[SB-BATCH-JUDGE] Auto-purging completed & judged raw_jobs + unused TB Docker images..."
+PYTHONPATH="/home/lou/Development/quant-factory/src" "$PY" -c "
+import json
+from quant_factory.eval.agentic_eval_graph import purge_judged_eval_artifacts
+print('[SB-BATCH-JUDGE] Auto-purge summary:', json.dumps(purge_judged_eval_artifacts()))
+" || true
+echo "[SB-BATCH-JUDGE] === ALL RUNS GRADED, COMMITTED & AUTO-PURGED ==="
