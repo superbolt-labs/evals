@@ -1,0 +1,20 @@
+{
+  "task": "medical-claims-processing",
+  "status": "INFRA_ERROR",
+  "reward": null,
+  "reason": "RuntimeError: Agent setup failed: Pi MCP adapter pi-mcp-adapter@2.34.0 requires Pi <0.86.0,>=0.84.1; got 0.83.0",
+  "agent_elapsed_sec": 26.4,
+  "total_elapsed_sec": 26.4,
+  "timeout_cap_sec": 4500.0,
+  "timeout_pct_of_cap": 0.6,
+  "total_steps": 0,
+  "agent_turns": 0,
+  "tool_call_count": 0,
+  "peak_context_tokens": 0,
+  "total_completion_tokens": 0,
+  "compaction_count": 0,
+  "compactions": [],
+  "loop_detected_at_end": false,
+  "last_tool_call": null,
+  "last_assistant_excerpt": ""
+}
