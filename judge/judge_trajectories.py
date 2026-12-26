@@ -9,6 +9,7 @@ produces `judge_summary.json`, and appends a Judge Verdict table to `REPORT.md`.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime as dt
 import json
 import re
@@ -33,34 +34,46 @@ def call_judge(
     api_key: str,
     user_prompt: str,
     *,
-    max_tokens: int = 1024,
+    max_tokens: int = 12288,
 ) -> dict[str, Any]:
     url = judge_url.rstrip("/")
     if not url.endswith("/v1"):
         url = f"{url}/v1"
-    payload = {
-        "model": judge_model,
-        "temperature": 0.0,
-        "max_tokens": max_tokens,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt},
-        ],
-    }
-    req = urllib.request.Request(
-        f"{url}/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
-    )
-    with urllib.request.urlopen(req, timeout=240) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    content = str(data["choices"][0]["message"].get("content") or "").strip()
-    # Strip <think>...</think> blocks if the judge model emits reasoning tokens inline
-    content = re.sub(r"<think>.*?</think>", "", content, flags=re.S).strip()
-    m = re.search(r"\{.*\}", content, re.S)
-    if not m:
-        raise ValueError(f"Judge did not return valid JSON:\n{content[:600]}")
-    return json.loads(m.group(0))
+
+    last_err: Exception | None = None
+    for attempt in range(2):
+        payload: dict[str, Any] = {
+            "model": judge_model,
+            "temperature": 0.0,
+            "max_tokens": max_tokens,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt if attempt == 0 else user_prompt[:18000]},
+            ],
+        }
+        if attempt == 1:
+            # On retry after reasoning exhaustion, cap reasoning effort so JSON always emits.
+            payload["reasoning_effort"] = "low"
+        req = urllib.request.Request(
+            f"{url}/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=360) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            msg = data["choices"][0]["message"]
+            content = str(msg.get("content") or "").strip()
+            content = re.sub(r"<think>.*?</think>", "", content, flags=re.S).strip()
+            m = re.search(r"\{.*\}", content, re.S)
+            if not m:
+                raise ValueError(
+                    f"Judge did not return valid JSON (finish={data['choices'][0].get('finish_reason')}):\n{content[:400]}"
+                )
+            return json.loads(m.group(0))
+        except Exception as exc:
+            last_err = exc
+    raise last_err if last_err is not None else RuntimeError("Judge call failed")
 
 
 def compact_trace_for_judge(trace_md: str, max_chars: int = 36000) -> str:
@@ -78,6 +91,7 @@ def main() -> None:
     ap.add_argument("--judge-model", default="DeepSeek-V4.1-Flash-1214", help="Judge model ID")
     ap.add_argument("--api-key", default="superbolt-local-key", help="Bearer key for local judge endpoint")
     ap.add_argument("--overwrite", action="store_true", help="Re-grade tasks that already have judge.json")
+    ap.add_argument("--workers", type=int, default=4, help="Parallel judge requests (match Flare --max-concurrency)")
     args = ap.parse_args()
 
     run_dir = Path(args.run_dir).resolve()
@@ -85,15 +99,16 @@ def main() -> None:
     if not traj_root.is_dir():
         raise SystemExit(f"No trajectories/ directory found in {run_dir}. Run analyze_and_export.py first.")
 
-    verdicts: list[dict[str, Any]] = []
-    for tdir in sorted(p for p in traj_root.iterdir() if p.is_dir()):
+    tdirs = sorted(p for p in traj_root.iterdir() if p.is_dir())
+
+    def _grade_one(tdir: Path) -> dict[str, Any]:
         task = tdir.name
         out_p = tdir / "judge.json"
         forensics = json.loads((tdir / "forensics.json").read_text(encoding="utf-8"))
         if out_p.is_file() and not args.overwrite:
-            verdict = json.loads(out_p.read_text(encoding="utf-8"))
-            verdicts.append(verdict)
-            continue
+            existing = json.loads(out_p.read_text(encoding="utf-8"))
+            if existing.get("failure_root_cause") != "judge_error" and existing.get("overall_score") is not None:
+                return existing
 
         trace_md = (tdir / "trajectory.md").read_text(encoding="utf-8") if (tdir / "trajectory.md").is_file() else ""
         verifier_txt = (tdir / "verifier.txt").read_text(encoding="utf-8") if (tdir / "verifier.txt").is_file() else ""
@@ -127,7 +142,10 @@ def main() -> None:
                 "verdict_summary": f"Judge call failed: {exc}",
             }
         out_p.write_text(json.dumps(verdict, indent=2) + "\n", encoding="utf-8")
-        verdicts.append(verdict)
+        return verdict
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        verdicts = list(pool.map(_grade_one, tdirs))
 
     scores = [float(v["overall_score"]) for v in verdicts if isinstance(v.get("overall_score"), (int, float))]
     avg_score = round(sum(scores) / len(scores), 2) if scores else None
