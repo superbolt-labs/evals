@@ -1,0 +1,16 @@
+# Exact 13 non-clean tasks from Muse-Glimmer-1.5-30B-SB-Q4_K_XL full63_cpu run (20261223T211501Z):
+#   - 2 INFRA_ERROR (medical-claims-processing fixed by Pi 0.85.1; roy-polymorph-cn transient curl error)
+#   - 11 TIMEOUT_AGENT at 75m cap -> retried at 3x timeout (225m = 13,500s) for parity with 300+ tok/s cloud GPUs vs ~100 tok/s RTX 5090
+medical-claims-processing
+roy-polymorph-cn
+coq-block-bound
+ctr-optimization
+layout-config-recreation
+live-database-cutover
+photonic-waveguide-routing
+retro-console-soc
+rs-archive-clone
+satb-audio-transcription
+takens-embedding-lean
+uefi-bootkit
+wdm-design

@@ -149,6 +149,7 @@ def build_reproduce_sh(args: argparse.Namespace, manifest: dict[str, Any]) -> st
         f"  --keep-recent {int(args.keep_recent)} \\",
         f"  --max-output-tokens {int(args.max_output_tokens)} \\",
         f"  --agent-timeout-sec {int(args.agent_timeout_sec)} \\",
+        f"  --agent-timeout-multiplier {float(args.agent_timeout_multiplier):.2f} \\",
         f"  --pi-version {shlex.quote(args.pi_version)} \\",
         f"  --reasoning-effort {shlex.quote(args.reasoning_effort)} \\",
         f"  --n-concurrent {int(args.n_concurrent)}",
@@ -171,8 +172,9 @@ def main() -> None:
     ap.add_argument("--keep-recent", type=int, default=24000, help="Recent tokens kept verbatim after compaction (default: 24000)")
     ap.add_argument("--max-output-tokens", type=int, default=32768, help="Per-turn maxTokens in Pi models.json (default: 32768)")
     ap.add_argument("--max-compactions", type=int, default=16, help="Max auto-compaction cycles per trial")
-    ap.add_argument("--agent-timeout-sec", type=float, default=4500.0, help="Per-task agent timeout cap in seconds (default: 4500 = 75m)")
-    ap.add_argument("--pi-version", default="0.83.0", help="Pi CLI version installed inside task container")
+    ap.add_argument("--agent-timeout-sec", type=float, default=4500.0, help="Per-task base agent timeout cap in seconds before multiplier (default: 4500 = 75m)")
+    ap.add_argument("--agent-timeout-multiplier", type=float, default=1.0, help="Harbor agent_timeout_multiplier (e.g. 3.0 for 3x local-GPU parity with cloud GPUs)")
+    ap.add_argument("--pi-version", default="0.85.1", help="Pi CLI version installed inside task container (>=0.84.1,<0.86.0 for pi-mcp-adapter)")
     ap.add_argument("--reasoning-effort", default="xhigh", choices=["off", "minimal", "low", "medium", "high", "xhigh"])
     ap.add_argument("--n-concurrent", type=int, default=2, help="Concurrent Harbor trials (default: 2 for 256K KV safety)")
     ap.add_argument("--chunk-size", type=int, default=10, help="Tasks per Harbor chunk (for disk-safe Docker pruning)")
@@ -234,8 +236,10 @@ def main() -> None:
             "max_compactions": args.max_compactions,
         },
         "timeouts": {
-            "agent_timeout_sec": args.agent_timeout_sec,
-            "agent_timeout_min": round(args.agent_timeout_sec / 60.0, 1),
+            "base_agent_timeout_sec": args.agent_timeout_sec,
+            "agent_timeout_multiplier": args.agent_timeout_multiplier,
+            "agent_timeout_sec": round(args.agent_timeout_sec * args.agent_timeout_multiplier, 1),
+            "agent_timeout_min": round((args.agent_timeout_sec * args.agent_timeout_multiplier) / 60.0, 1),
             "n_concurrent": args.n_concurrent,
         },
         "raw_jobs_dir": str(raw_dir.resolve()),
@@ -260,10 +264,11 @@ def main() -> None:
     if h_str not in existing_pp.split(os.pathsep):
         env["PYTHONPATH"] = f"{h_str}{os.pathsep}{existing_pp}" if existing_pp else h_str
 
+    eff_timeout_sec = args.agent_timeout_sec * args.agent_timeout_multiplier
     log(
         f"Starting TB {TB411_VERSION} run={run_id} | model={model_id} | subset={args.subset} "
         f"| ctx={args.context_window} compact_at={args.compact_at} (reserve={reserve_tokens}) "
-        f"| timeout={args.agent_timeout_sec:.0f}s ({args.agent_timeout_sec/60:.0f}m) | chunks={len(chunks)}"
+        f"| timeout={eff_timeout_sec:.0f}s ({eff_timeout_sec/60:.0f}m, base={args.agent_timeout_sec:.0f}s x {args.agent_timeout_multiplier:g}) | chunks={len(chunks)}"
     )
 
     for ci, (chunk_tasks, chunk_excludes) in enumerate(chunks, start=1):
@@ -284,7 +289,7 @@ def main() -> None:
             "n_attempts": 1,
             "n_concurrent_trials": args.n_concurrent,
             "timeout_multiplier": 1.0,
-            "agent_timeout_multiplier": 1.0,
+            "agent_timeout_multiplier": float(args.agent_timeout_multiplier),
             "agent_setup_timeout_multiplier": 2.0,
             "verifier_timeout_multiplier": 1.0,
             "quiet": False,
