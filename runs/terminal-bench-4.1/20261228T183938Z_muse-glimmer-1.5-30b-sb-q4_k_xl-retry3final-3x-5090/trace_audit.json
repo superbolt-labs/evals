@@ -1,0 +1,24 @@
+{
+  "suite": "tb41",
+  "verdict": "DISCREDITED_PROCESS_ERROR",
+  "audited_at_utc": "2026-12-29T01:16:01.208734+00:00",
+  "total_items": 2,
+  "discrediting_count": 1,
+  "warning_count": 0,
+  "dataset_artifact_count": 0,
+  "summary_stats": {
+    "infra_errors": 0,
+    "timeouts": 1,
+    "timeout_rate_pct": 50.0,
+    "instant_fail_cluster": 0
+  },
+  "findings": [
+    {
+      "code": "EXCESS_TIMEOUTS",
+      "severity": "DISCREDITING",
+      "item_id": "run",
+      "message": "Agent/verifier timeout rate 50.0% (1/2) exceeds 15% integrity limit.",
+      "remediation": "Verify reasoning effort, single-slot -np 1 speed, and wall-clock timeout cap before publishing."
+    }
+  ]
+}

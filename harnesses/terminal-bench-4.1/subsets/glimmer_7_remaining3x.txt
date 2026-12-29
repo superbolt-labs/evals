@@ -1,0 +1,11 @@
+# Remaining 7 of 13 non-clean tasks from Muse-Glimmer-1.5-30B-SB-Q4_K_XL 3x-timeout (225m) rerun.
+# First 6 tasks (medical-claims-processing PASS, roy-polymorph-cn FAIL, live-database-cutover FAIL,
+# layout-config-recreation FAIL, coq-block-bound TIMEOUT, ctr-optimization TIMEOUT) already completed
+# in 20261227T023624Z_muse-glimmer-1.5-30b-sb-q4_k_xl-retry13-3x-5090.
+photonic-waveguide-routing
+retro-console-soc
+rs-archive-clone
+satb-audio-transcription
+takens-embedding-lean
+uefi-bootkit
+wdm-design

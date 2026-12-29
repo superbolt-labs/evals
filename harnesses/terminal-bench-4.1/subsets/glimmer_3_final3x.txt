@@ -1,0 +1,4 @@
+# Final 2 of 13 non-clean tasks from Muse-Glimmer-1.5-30B-SB-Q4_K_XL 3x-timeout (225m) rerun.
+# 11/13 already merged (uefi-bootkit completed 0.0 cleanly before 01:25 restart).
+takens-embedding-lean
+wdm-design
