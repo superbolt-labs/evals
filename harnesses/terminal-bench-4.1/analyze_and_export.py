@@ -116,10 +116,11 @@ def inspect_trajectory(trial_dir: Path) -> tuple[dict[str, Any] | None, dict[str
     steps = (traj.get("steps") or []) if isinstance(traj, dict) else []
     agent_steps = [s for s in steps if isinstance(s, dict) and s.get("source") == "agent"]
 
-    # Extract tool calls, peak context tokens, compaction timestamps, and last active action
+    # Extract tool calls, peak context tokens, compaction timestamps, API errors, and last active action
     tool_calls: list[dict[str, Any]] = []
     peak_prompt_tokens = 0
     total_completion_tokens = 0
+    api_error_count = 0
     for idx, st in enumerate(agent_steps, start=1):
         m = st.get("metrics") or {}
         pt = int(m.get("prompt_tokens") or 0)
@@ -127,12 +128,30 @@ def inspect_trajectory(trial_dir: Path) -> tuple[dict[str, Any] | None, dict[str
         if pt > peak_prompt_tokens:
             peak_prompt_tokens = pt
         total_completion_tokens += ct
+        ex = st.get("extra") or {}
+        if str(ex.get("stop_reason") or "").lower() == "error":
+            api_error_count += 1
         for tc in st.get("tool_calls") or []:
             if isinstance(tc, dict):
                 fn = str(tc.get("function_name") or tc.get("name") or "tool")
                 args = tc.get("arguments")
                 arg_preview = json.dumps(args)[:180] if isinstance(args, (dict, list)) else str(args or "")[:180]
                 tool_calls.append({"turn": idx, "tool": fn, "args_preview": arg_preview})
+
+    terminal_api_error = False
+    terminal_api_error_msg = ""
+    if agent_steps and str((agent_steps[-1].get("extra") or {}).get("stop_reason") or "").lower() == "error":
+        terminal_api_error = True
+    pi_txt_path = agent_dir / "pi.txt"
+    if pi_txt_path.is_file():
+        for raw_line in pi_txt_path.read_text(encoding="utf-8", errors="replace").splitlines()[-80:]:
+            if '"auto_retry_end"' in raw_line and '"success":false' in raw_line:
+                terminal_api_error = True
+                try:
+                    ev = json.loads(raw_line)
+                    terminal_api_error_msg = str(ev.get("finalError") or "auto_retry_end failed")
+                except Exception:
+                    terminal_api_error_msg = "auto_retry_end failed"
 
     # Inspect Pi session JSONL for exact compaction events (turn & tokens before/after)
     compactions: list[dict[str, Any]] = []
@@ -174,6 +193,9 @@ def inspect_trajectory(trial_dir: Path) -> tuple[dict[str, Any] | None, dict[str
         "compaction_count": len(compactions),
         "compactions": compactions,
         "loop_detected_at_end": loop_detected,
+        "api_error_count": api_error_count,
+        "terminal_api_error": terminal_api_error,
+        "terminal_api_error_msg": terminal_api_error_msg,
         "last_tool_call": last_tool,
         "last_assistant_excerpt": last_msg,
     }
@@ -272,6 +294,10 @@ def main() -> None:
             agent_sec = total_sec
 
         traj, tmeta = inspect_trajectory(td)
+        if status == "FAIL" and bool(tmeta.get("terminal_api_error")):
+            err_detail = str(tmeta.get("terminal_api_error_msg") or "stop_reason=error")
+            status = "INFRA_ERROR"
+            reason = f"Terminal API/connection error ({err_detail}; {tmeta.get('api_error_count', 0)} error turns)"
         verifier_txt_p = td / "verifier" / "test-stdout.txt"
         verifier_txt = sanitize_text(verifier_txt_p.read_text(encoding="utf-8", errors="replace")) if verifier_txt_p.is_file() else ""
 

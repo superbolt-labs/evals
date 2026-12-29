@@ -4,14 +4,14 @@
 - **Runtime / Hardware:** `llama.cpp SM120 (-c 524288, -np 1 single-slot, -ub 256, Q8_0 KV, ngram-mod)` on `RTX 5090 (32 GiB, SM120)`
 - **Dataset:** `terminal-bench/terminal-bench@4.1.1` (`sha256:bdba8bc617c2...`, subset `full63_cpu`)
 - **Pi Compaction:** Window `262,144` · Compact at **`190,000`** · Keep recent `24,000`
-- **Timeout Cap:** `75 min` base (`225 min` / 3× hardware-normalized cap for 2 retried timeout/infra tasks via `20261228T183938Z_muse-glimmer-1.5-30b-sb-q4_k_xl-retry3final-3x-5090`, Pi `0.85.1`)
+- **Timeout Cap:** `75 min` base (`225 min` / 3× hardware-normalized cap for 3 retried timeout/infra tasks via `20261229T051056Z_muse-glimmer-1.5-30b-sb-q4_k_xl-retry3connerr-3x-5090`, Pi `0.85.1`)
 - **Reproduce:** Run [`./reproduce.sh`](./reproduce.sh)
 
 ## Score & Timeout Breakdown
 
 | Total | PASS | PARTIAL | FAIL | TIMEOUT_AGENT | TIMEOUT_VERIFIER | INFRA_ERROR | Pass Rate | Total Compactions |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **63** | **19** | 0 | 41 | **3** | 0 | 0 | **30.2%** | 43 |
+| **63** | **21** | 0 | 38 | **4** | 0 | 0 | **33.3%** | 43 |
 
 ## Per-Task Trajectories & Timeout Forensics
 
@@ -57,7 +57,7 @@
 | `nextjs-performance` | **FAIL** | 0.00 | 1025s | 75m | 75 | 75,226 | 0 | Agent completed; verifier returned reward=0.0 | [trace](./trajectories/nextjs-performance/trajectory.md) |
 | `ontology-kg-querying` | **FAIL** | 0.00 | 1803s | 75m | 53 | 194,938 | 1 | Agent completed; verifier returned reward=0.0 | [trace](./trajectories/ontology-kg-querying/trajectory.md) |
 | `payments-pipeline-fix` | **PASS** | 1.00 | 2257s | 75m | 89 | 134,606 | 0 |  | [trace](./trajectories/payments-pipeline-fix/trajectory.md) |
-| `photonic-waveguide-routing` | **FAIL** | 0.00 | 9235s | 225m | 135 | 235,037 | 1 | Agent completed; verifier returned reward=0.0 [retried 3× from TIMEOUT_AGENT] | [trace](./trajectories/photonic-waveguide-routing/trajectory.md) |
+| `photonic-waveguide-routing` | **PASS** | 1.00 | 7007s | 225m | 81 | 198,412 | 1 | [retried 3× from FAIL] | [trace](./trajectories/photonic-waveguide-routing/trajectory.md) |
 | `pretrain-shard-corruption` | **PASS** | 1.00 | 2414s | 75m | 105 | 194,341 | 1 |  | [trace](./trajectories/pretrain-shard-corruption/trajectory.md) |
 | `production-planning` | **FAIL** | 0.00 | 2522s | 75m | 55 | 190,584 | 1 | Agent completed; verifier returned reward=0.0 | [trace](./trajectories/production-planning/trajectory.md) |
 | `protein-autointerp-disulfide` | **FAIL** | 0.00 | 4476s | 75m | 64 | 122,862 | 0 | Agent completed; verifier returned reward=0.0 | [trace](./trajectories/protein-autointerp-disulfide/trajectory.md) |
@@ -65,7 +65,7 @@
 | `retro-console-soc` | **FAIL** | 0.00 | 7003s | 225m | 187 | 194,162 | 2 | Agent completed; verifier returned reward=0.0 [retried 3× from TIMEOUT_AGENT] | [trace](./trajectories/retro-console-soc/trajectory.md) |
 | `risk-scorer-replay` | **FAIL** | 0.00 | 2618s | 75m | 92 | 190,809 | 1 | Agent completed; verifier returned reward=0.0 | [trace](./trajectories/risk-scorer-replay/trajectory.md) |
 | `roy-polymorph-cn` | **FAIL** | 0.00 | 557s | 225m | 23 | 64,985 | 0 | Agent completed; verifier returned reward=0.0 [retried 3× from INFRA_ERROR] | [trace](./trajectories/roy-polymorph-cn/trajectory.md) |
-| `rs-archive-clone` | **FAIL** | 0.00 | 16s | 225m | 4 | 0 | 0 | Agent completed; verifier returned reward=0.0 [retried 3× from TIMEOUT_AGENT] | [trace](./trajectories/rs-archive-clone/trajectory.md) |
+| `rs-archive-clone` | **PASS** | 1.00 | 4040s | 225m | 213 | 190,419 | 1 | [retried 3× from FAIL] | [trace](./trajectories/rs-archive-clone/trajectory.md) |
 | `satb-audio-transcription` | **PASS** | 1.00 | 2308s | 225m | 68 | 189,215 | 1 | [retried 3× from TIMEOUT_AGENT] | [trace](./trajectories/satb-audio-transcription/trajectory.md) |
 | `session-window-debug` | **FAIL** | 0.00 | 871s | 75m | 25 | 65,273 | 0 | Agent completed; verifier returned reward=0.0 | [trace](./trajectories/session-window-debug/trajectory.md) |
 | `sglang-qwen-burst` | **PASS** | 1.00 | 1861s | 75m | 163 | 190,186 | 1 |  | [trace](./trajectories/sglang-qwen-burst/trajectory.md) |
@@ -73,7 +73,7 @@
 | `sound-change-cascade` | **FAIL** | 0.00 | 4022s | 75m | 87 | 193,803 | 1 | Agent completed; verifier returned reward=0.0 | [trace](./trajectories/sound-change-cascade/trajectory.md) |
 | `takens-embedding-lean` | **TIMEOUT_AGENT** | 0.00 | 13500s | 225m | 648 | 190,216 | 5 | Turn 648 @ 13500s (`bash`) [PROGRESSING] [retried 3× from TIMEOUT_AGENT] | [trace](./trajectories/takens-embedding-lean/trajectory.md) |
 | `telecom-entity-resolution` | **PASS** | 1.00 | 2188s | 75m | 83 | 191,134 | 1 |  | [trace](./trajectories/telecom-entity-resolution/trajectory.md) |
-| `uefi-bootkit` | **FAIL** | 0.00 | 11718s | 225m | 492 | 188,947 | 5 | Agent completed; verifier returned reward=0.0 [retried 3× from TIMEOUT_AGENT] | [trace](./trajectories/uefi-bootkit/trajectory.md) |
+| `uefi-bootkit` | **TIMEOUT_AGENT** | 0.00 | 13500s | 225m | 268 | 189,410 | 4 | Turn 268 @ 13500s (`bash`) [LOOP] [retried 3× from FAIL] | [trace](./trajectories/uefi-bootkit/trajectory.md) |
 | `vba-userform-port` | **FAIL** | 0.00 | 1312s | 75m | 68 | 119,814 | 0 | Agent completed; verifier returned reward=0.0 | [trace](./trajectories/vba-userform-port/trajectory.md) |
 | `vf2-speedup-networkx` | **FAIL** | 0.00 | 4234s | 75m | 157 | 190,454 | 1 | Agent completed; verifier returned reward=0.0 | [trace](./trajectories/vf2-speedup-networkx/trajectory.md) |
 | `vllm-deepseek-streaming` | **FAIL** | 0.00 | 1292s | 75m | 75 | 189,410 | 0 | Agent completed; verifier returned reward=0.0 | [trace](./trajectories/vllm-deepseek-streaming/trajectory.md) |

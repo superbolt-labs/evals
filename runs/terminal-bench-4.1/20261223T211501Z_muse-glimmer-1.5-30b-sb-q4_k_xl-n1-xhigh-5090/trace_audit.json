@@ -1,15 +1,15 @@
 {
   "suite": "tb41",
   "verdict": "CLEAN_VALID",
-  "audited_at_utc": "2026-12-29T01:16:01.434547+00:00",
+  "audited_at_utc": "2026-12-29T18:25:21.304786+00:00",
   "total_items": 63,
   "discrediting_count": 0,
   "warning_count": 0,
   "dataset_artifact_count": 0,
   "summary_stats": {
     "infra_errors": 0,
-    "timeouts": 3,
-    "timeout_rate_pct": 4.8,
+    "timeouts": 4,
+    "timeout_rate_pct": 6.3,
     "instant_fail_cluster": 0
   },
   "findings": []
