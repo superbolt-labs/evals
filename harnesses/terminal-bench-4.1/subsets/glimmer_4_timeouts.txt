@@ -1,0 +1,4 @@
+terminal-bench/coq-block-bound
+terminal-bench/ctr-optimization
+terminal-bench/takens-embedding-lean
+terminal-bench/uefi-bootkit

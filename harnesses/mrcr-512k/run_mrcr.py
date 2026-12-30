@@ -256,6 +256,93 @@ def _is_process_error_row(r: dict[str, Any], max_tokens: int) -> bool:
     return False
 
 
+def _floor_16k(tokens: int) -> int:
+    if tokens <= 32768:
+        return 32768
+    return max(32768, (int(tokens) // 16384) * 16384)
+
+
+def _fmt_k(tokens: int) -> str:
+    return f"{round(tokens / 1024)}K"
+
+
+def derive_context_recommendation(
+    completed_rows: list[dict[str, Any]],
+    *,
+    max_tokens: int = 32768,
+    pass_threshold: float = 0.80,
+    cliff_bisection: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Derive honest context-cliff & auto-compact guidance from clean MRCR traces only."""
+    all_rows = list(completed_rows)
+    if cliff_bisection and isinstance(cliff_bisection.get("rows"), list):
+        all_rows.extend(cliff_bisection["rows"])
+    clean_rows = [
+        r
+        for r in all_rows
+        if not _is_process_error_row(r, max_tokens)
+        and int(r.get("row_idx", -1)) not in KNOWN_MRCR_DATASET_ARTIFACTS
+        and int(r.get("prompt_tokens") or 0) > 0
+    ]
+    clean_passes = [r for r in clean_rows if float(r.get("mrcr_score") or 0.0) >= pass_threshold]
+    clean_fails = [r for r in clean_rows if float(r.get("mrcr_score") or 0.0) < pass_threshold]
+
+    if not clean_passes:
+        return {
+            "status": "insufficient_passing_data",
+            "cliff_detected": bool(clean_fails),
+            "sustained_pass_max_tok": None,
+            "first_drop_tok": min((int(r["prompt_tokens"]) for r in clean_fails), default=None),
+            "recommended_safe_max_ctx_tok": None,
+            "recommended_autocompact_tok": None,
+            "summary_label": "Insufficient clean passing MRCR rows",
+        }
+
+    max_tested_tok = max(int(r["prompt_tokens"]) for r in clean_rows)
+    if not clean_fails:
+        safe_max = _floor_16k(max_tested_tok)
+        rec_note = (
+            f"No cliff through {_fmt_k(max_tested_tok)} tested · Safe through >= {_fmt_k(safe_max)} (auto-compact optional)"
+            if max_tested_tok >= 460000
+            else f"No cliff through {_fmt_k(max_tested_tok)} tested · Safe through >= {_fmt_k(safe_max)} (512K-1M probe pending)"
+        )
+        return {
+            "status": "clean_through_max_tested",
+            "cliff_detected": False,
+            "sustained_pass_max_tok": max_tested_tok,
+            "first_drop_tok": None,
+            "cliff_window_tok": None,
+            "pinpointed_within_50k": True,
+            "recommended_safe_max_ctx_tok": safe_max,
+            "recommended_autocompact_tok": None,
+            "summary_label": rec_note,
+        }
+
+    first_drop_tok = min(int(r["prompt_tokens"]) for r in clean_fails)
+    passes_below = [int(r["prompt_tokens"]) for r in clean_passes if int(r["prompt_tokens"]) < first_drop_tok]
+    if passes_below:
+        sustained_pass_tok = max(passes_below)
+    else:
+        sustained_pass_tok = min(int(r["prompt_tokens"]) for r in clean_passes)
+    window_tok = max(0, first_drop_tok - sustained_pass_tok)
+    safe_max = _floor_16k(sustained_pass_tok)
+    rec_compact = _floor_16k(int(sustained_pass_tok * 0.80))
+    return {
+        "status": "cliff_pinpointed" if window_tok <= 50000 else "cliff_bracketed",
+        "cliff_detected": True,
+        "sustained_pass_max_tok": sustained_pass_tok,
+        "first_drop_tok": first_drop_tok,
+        "cliff_window_tok": window_tok,
+        "pinpointed_within_50k": window_tok <= 50000,
+        "recommended_safe_max_ctx_tok": safe_max,
+        "recommended_autocompact_tok": rec_compact,
+        "summary_label": (
+            f"100% clean <= {_fmt_k(sustained_pass_tok)}, drops @ {_fmt_k(first_drop_tok)} "
+            f"· Rec auto-compact <= {_fmt_k(rec_compact)} (safe max {_fmt_k(safe_max)})"
+        ),
+    }
+
+
 def _run_cliff_bisection(
     *,
     pool: list[dict[str, Any]],
@@ -270,7 +357,11 @@ def _run_cliff_bisection(
     pass_threshold: float = 0.80,
     max_steps: int = 6,
 ) -> dict[str, Any]:
-    """Pinpoint the exact context breakdown cliff within +-50K tokens using clean traces only."""
+    """Pinpoint the FIRST genuine context breakdown cliff within +-50K tokens using clean traces only.
+
+    Always brackets around `min(clean_fails)` (where degradation first begins) rather than a
+    single lucky high-context passing outlier above earlier failures.
+    """
     clean_rows = [
         r
         for r in completed_rows
@@ -287,18 +378,18 @@ def _run_cliff_bisection(
             "rows": [],
         }
 
-    # Find highest clean pass below lowest clean fail (genuine breakdown cliff)
-    lo_pass_tok = max(int(r["prompt_tokens"]) for r in clean_passes)
-    fails_above = [int(r["prompt_tokens"]) for r in clean_fails if int(r["prompt_tokens"]) > lo_pass_tok]
-    if not fails_above:
-        # Handle non-monotonic case: use lowest clean fail and highest clean pass below it
-        hi_fail_tok = min(int(r["prompt_tokens"]) for r in clean_fails)
-        passes_below = [int(r["prompt_tokens"]) for r in clean_passes if int(r["prompt_tokens"]) < hi_fail_tok]
-        if not passes_below:
+    # Anchor on the FIRST genuine failure (lowest failing token length) and the highest clean pass below it!
+    hi_fail_tok = min(int(r["prompt_tokens"]) for r in clean_fails)
+    passes_below = [int(r["prompt_tokens"]) for r in clean_passes if int(r["prompt_tokens"]) < hi_fail_tok]
+    if not passes_below:
+        # Fallback if earliest failure sits below all passes: use highest pass & lowest fail above it
+        lo_pass_tok = max(int(r["prompt_tokens"]) for r in clean_passes)
+        fails_above = [int(r["prompt_tokens"]) for r in clean_fails if int(r["prompt_tokens"]) > lo_pass_tok]
+        if not fails_above:
             return {"triggered": False, "reason": "non_monotonic_no_bracket", "rows": []}
-        lo_pass_tok = max(passes_below)
-    else:
         hi_fail_tok = min(fails_above)
+    else:
+        lo_pass_tok = max(passes_below)
 
     bisect_rows: list[dict[str, Any]] = []
     print(
@@ -502,6 +593,12 @@ def main() -> None:
             bucket_avgs[bname] = round(sum(r["mrcr_score"] for r in b_rows) / len(b_rows) * 100.0, 2)
     overall = round(sum(r["mrcr_score"] for r in results) / len(results) * 100.0, 2) if results else 0.0
 
+    context_recommendation = derive_context_recommendation(
+        results,
+        max_tokens=args.max_tokens,
+        cliff_bisection=cliff_bisection,
+    )
+
     summary: dict[str, Any] = {
         "dataset": f"{MRCR_REPO}@{MRCR_REV}",
         "splits": list(MRCR_FILES),
@@ -513,6 +610,7 @@ def main() -> None:
         "bucket_avg_pct": bucket_avgs,
         "escalation_1m": escalation_info,
         "cliff_bisection": cliff_bisection,
+        "context_recommendation": context_recommendation,
         "results": results,
     }
 
@@ -536,6 +634,8 @@ def main() -> None:
             f"breaks down by **`{cliff_bisection['hi_fail_tok']:,}` tok** (width `{cliff_bisection['window_width_tok']:,}` tok, "
             f"pinpointed≤50K: `{cliff_bisection['pinpointed_within_50k']}`)"
         )
+    if context_recommendation.get("summary_label"):
+        md.append(f"- **Recommended Context / Auto-Compact:** `{context_recommendation['summary_label']}`")
     md.extend(["", "| Context Bucket | Avg MRCR Score | Tasks |", "|---|---:|---:|"])
     for bname, avg in bucket_avgs.items():
         cnt = sum(1 for r in results if r["bucket"] == bname)

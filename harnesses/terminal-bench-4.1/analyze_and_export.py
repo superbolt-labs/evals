@@ -270,7 +270,8 @@ def main() -> None:
         raise SystemExit(f"Missing manifest.json in {run_dir}")
 
     raw_jobs_dir = Path(manifest["raw_jobs_dir"])
-    timeout_cap = float(manifest.get("timeouts", {}).get("agent_timeout_sec", 2700.0))
+    timeout_cap = float(manifest.get("timeouts", {}).get("agent_timeout_sec", 28800.0))
+    max_turns_cap = manifest.get("timeouts", {}).get("max_turns") or manifest.get("agent", {}).get("max_turns")
     traj_root = run_dir / "trajectories"
     traj_root.mkdir(parents=True, exist_ok=True)
 
@@ -326,6 +327,29 @@ def main() -> None:
     counts = {k: sum(1 for r in rows if r["status"] == k) for k in ("PASS", "PARTIAL", "FAIL", "TIMEOUT_AGENT", "TIMEOUT_VERIFIER", "INFRA_ERROR")}
     n = len(rows)
     pass_rate = round((counts["PASS"] / n * 100.0), 2) if n else 0.0
+    turns_all = sorted(int(r["agent_turns"]) for r in rows if r.get("agent_turns") is not None)
+    turns_pass = sorted(int(r["agent_turns"]) for r in rows if r["status"] == "PASS" and r.get("agent_turns") is not None)
+    comp_toks_all = sorted(int(r["total_completion_tokens"]) for r in rows if r.get("total_completion_tokens") is not None)
+    comp_toks_pass = sorted(int(r["total_completion_tokens"]) for r in rows if r["status"] == "PASS" and r.get("total_completion_tokens") is not None)
+    step_limit_hits = (
+        sum(1 for r in rows if max_turns_cap and int(r.get("agent_turns") or 0) >= int(max_turns_cap))
+        if max_turns_cap
+        else 0
+    )
+
+    def _med(vals: list[int]) -> int | None:
+        return vals[len(vals) // 2] if vals else None
+
+    efficiency = {
+        "max_turns_cap": int(max_turns_cap) if max_turns_cap else None,
+        "step_limit_hits": step_limit_hits,
+        "median_turns_all": _med(turns_all),
+        "mean_turns_all": round(sum(turns_all) / len(turns_all), 1) if turns_all else None,
+        "median_turns_pass": _med(turns_pass),
+        "total_completion_tokens": sum(comp_toks_all),
+        "median_completion_tokens_all": _med(comp_toks_all),
+        "median_completion_tokens_pass": _med(comp_toks_pass),
+    }
     summary = {
         "run_id": manifest["run_id"],
         "label": manifest["label"],
@@ -336,6 +360,7 @@ def main() -> None:
         "dataset": manifest["dataset"],
         "agent": manifest["agent"],
         "timeouts": manifest["timeouts"],
+        "efficiency": efficiency,
         "total_tasks": n,
         "counts": counts,
         "pass_rate_pct": pass_rate,
@@ -352,7 +377,8 @@ def main() -> None:
         f"- **Runtime / Hardware:** `{manifest.get('runtime')}` on `{manifest.get('hardware')}`",
         f"- **Dataset:** `{manifest['dataset']['name']}@{manifest['dataset']['version']}` (`{manifest['dataset']['ref'][:19]}...`, subset `{manifest['dataset']['subset']}`)",
         f"- **Pi Compaction:** Window `{manifest['agent']['context_window']:,}` · Compact at **`{manifest['agent']['compact_at_tokens']:,}`** · Keep recent `{manifest['agent']['compaction_keep_recent_tokens']:,}`",
-        f"- **Timeout Cap:** `{timeout_cap/60:.0f} min` (`{timeout_cap:.0f}s`)",
+        f"- **Step / Safety Limits:** `max_turns={max_turns_cap or 'unlimited'}` · Safety Timeout `{timeout_cap/60:.0f} min` (`{timeout_cap:.0f}s`) · Step-limit hits: `{step_limit_hits}`",
+        f"- **Reasoning Efficiency:** Median turns `{efficiency['median_turns_all']}` (PASS `{efficiency['median_turns_pass']}`) · Median output tokens `{efficiency['median_completion_tokens_all'] or 0:,}` (Total `{efficiency['total_completion_tokens']:,}`)",
         "- **Reproduce:** Run [`./reproduce.sh`](./reproduce.sh)",
         "",
         "## Score & Timeout Breakdown",

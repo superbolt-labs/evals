@@ -99,14 +99,18 @@ def build_auto_compact_extension_ts(
     reserve_tokens: int,
     max_compactions: int,
     max_length_continuations: int,
+    max_turns: int | None = None,
 ) -> str:
+    max_turns_val = int(max_turns) if max_turns is not None else 0
     return f"""export default function (pi: any) {{
   const reserveTokens = {int(reserve_tokens)};
   const maxCompactions = {int(max_compactions)};
   const maxLengthContinuations = {int(max_length_continuations)};
+  const maxTurns = {max_turns_val};
 
   let compactionCount = 0;
   let lengthContinuations = 0;
+  let completedTurns = 0;
   let queuedContinuation = false;
   let turnsSinceSteer = 999;
 
@@ -120,6 +124,10 @@ def build_auto_compact_extension_ts(
 
   // 1. Proactive mid-loop steering compaction when context > (contextWindow - reserveTokens).
   pi.on("turn_end", async (event: any, ctx: any) => {{
+    completedTurns += 1;
+    if (maxTurns > 0 && completedTurns >= maxTurns) {{
+      return;
+    }}
     if (compactionCount >= maxCompactions) {{
       return;
     }}
@@ -147,6 +155,9 @@ def build_auto_compact_extension_ts(
   pi.on("session_compact", async (event: any) => {{
     compactionCount += 1;
     turnsSinceSteer = 999;
+    if (maxTurns > 0 && completedTurns >= maxTurns) {{
+      return;
+    }}
     if (event?.willRetry || queuedContinuation || compactionCount > maxCompactions) {{
       return;
     }}
@@ -159,7 +170,7 @@ def build_auto_compact_extension_ts(
 
   // 3. Recover from premature non-completion stops (length cap, empty thinking, raw JSON tool call, false checkpoint).
   pi.on("agent_end", async (event: any) => {{
-    if (queuedContinuation) {{
+    if (queuedContinuation || (maxTurns > 0 && completedTurns >= maxTurns)) {{
       return;
     }}
     const messages = event?.messages ?? [];
@@ -258,6 +269,7 @@ class SuperBoltPi(Pi):
             reserve_tokens=self.options.compaction_reserve_tokens,
             max_compactions=self.options.max_compactions,
             max_length_continuations=self.options.max_length_continuations,
+            max_turns=self.options.max_turns,
         )
         await self._upload_config_text(
             environment,

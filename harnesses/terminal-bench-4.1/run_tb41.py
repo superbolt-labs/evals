@@ -4,7 +4,7 @@
 Features:
 - Pinned Terminal-Bench 4.1.1 dataset SHA (`sha256:bdba8bc6...`, rev 6, 66 tasks / 63 CPU tasks)
 - Configurable Pi auto-compaction threshold (`--context-window 262144 --compact-at 190000 --keep-recent 24000`)
-- Explicit per-task agent timeout cap (`--agent-timeout-sec 2700`, default 45 min)
+- Hardware-speed-neutral step limit (`--max-turns 500`, matching Unsloth UD 3.5 protocol) paired with an 8h (`28800s`) wall-clock safety ceiling
 - Disk-safe chunked execution with optional TB Docker image pruning between chunks
 - Emits `manifest.json` + one-command `reproduce.sh` so anyone can validate results identically
 """
@@ -148,6 +148,7 @@ def build_reproduce_sh(args: argparse.Namespace, manifest: dict[str, Any]) -> st
         f"  --compact-at {int(args.compact_at)} \\",
         f"  --keep-recent {int(args.keep_recent)} \\",
         f"  --max-output-tokens {int(args.max_output_tokens)} \\",
+        f"  --max-turns {int(args.max_turns)} \\",
         f"  --agent-timeout-sec {int(args.agent_timeout_sec)} \\",
         f"  --agent-timeout-multiplier {float(args.agent_timeout_multiplier):.2f} \\",
         f"  --pi-version {shlex.quote(args.pi_version)} \\",
@@ -160,7 +161,7 @@ def build_reproduce_sh(args: argparse.Namespace, manifest: dict[str, Any]) -> st
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Run SuperBolt Terminal-Bench 4.1.1 with SuperBoltPi auto-compaction.")
-    ap.add_argument("--server", required=True, help="OpenAI-compatible server URL (e.g. http://192.168.0.240:8040)")
+    ap.add_argument("--server", required=True, help="OpenAI-compatible server URL (e.g. http://127.0.0.1:8040)")
     ap.add_argument("--model", default="", help="Model ID served by server (auto-probed from /v1/models if omitted)")
     ap.add_argument("--label", required=True, help="Short slug for this evaluation run (e.g. muse-glimmer-1.5-30b-sb-q8_0)")
     ap.add_argument("--hardware", default="DGX Spark GB10 (128 GiB, SM121a)", help="Serving hardware description")
@@ -172,8 +173,9 @@ def main() -> None:
     ap.add_argument("--keep-recent", type=int, default=24000, help="Recent tokens kept verbatim after compaction (default: 24000)")
     ap.add_argument("--max-output-tokens", type=int, default=32768, help="Per-turn maxTokens in Pi models.json (default: 32768)")
     ap.add_argument("--max-compactions", type=int, default=16, help="Max auto-compaction cycles per trial")
-    ap.add_argument("--agent-timeout-sec", type=float, default=4500.0, help="Per-task base agent timeout cap in seconds before multiplier (default: 4500 = 75m)")
-    ap.add_argument("--agent-timeout-multiplier", type=float, default=1.0, help="Harbor agent_timeout_multiplier (e.g. 3.0 for 3x local-GPU parity with cloud GPUs)")
+    ap.add_argument("--max-turns", type=int, default=500, help="Hard model-turn step limit per trial (default: 500 for TB 4.1.1; 0 disables)")
+    ap.add_argument("--agent-timeout-sec", type=float, default=28800.0, help="Per-task wall-clock safety ceiling in seconds before multiplier (default: 28800 = 8h)")
+    ap.add_argument("--agent-timeout-multiplier", type=float, default=1.0, help="Harbor agent_timeout_multiplier (default: 1.0 with 8h safety ceiling)")
     ap.add_argument("--pi-version", default="0.85.1", help="Pi CLI version installed inside task container (>=0.84.1,<0.86.0 for pi-mcp-adapter)")
     ap.add_argument("--reasoning-effort", default="xhigh", choices=["off", "minimal", "low", "medium", "high", "xhigh"])
     ap.add_argument("--n-concurrent", type=int, default=2, help="Concurrent Harbor trials (default: 2 for 256K KV safety)")
@@ -234,8 +236,11 @@ def main() -> None:
             "compaction_keep_recent_tokens": args.keep_recent,
             "max_output_tokens": args.max_output_tokens,
             "max_compactions": args.max_compactions,
+            "max_turns": int(args.max_turns) if int(args.max_turns) > 0 else None,
         },
         "timeouts": {
+            "limit_mode": "step_limit_with_safety_timeout" if int(args.max_turns) > 0 else "wall_clock_timeout",
+            "max_turns": int(args.max_turns) if int(args.max_turns) > 0 else None,
             "base_agent_timeout_sec": args.agent_timeout_sec,
             "agent_timeout_multiplier": args.agent_timeout_multiplier,
             "agent_timeout_sec": round(args.agent_timeout_sec * args.agent_timeout_multiplier, 1),
@@ -265,10 +270,11 @@ def main() -> None:
         env["PYTHONPATH"] = f"{h_str}{os.pathsep}{existing_pp}" if existing_pp else h_str
 
     eff_timeout_sec = args.agent_timeout_sec * args.agent_timeout_multiplier
+    turns_label = f"max_turns={int(args.max_turns)}" if int(args.max_turns) > 0 else "max_turns=unlimited"
     log(
         f"Starting TB {TB411_VERSION} run={run_id} | model={model_id} | subset={args.subset} "
         f"| ctx={args.context_window} compact_at={args.compact_at} (reserve={reserve_tokens}) "
-        f"| timeout={eff_timeout_sec:.0f}s ({eff_timeout_sec/60:.0f}m, base={args.agent_timeout_sec:.0f}s x {args.agent_timeout_multiplier:g}) | chunks={len(chunks)}"
+        f"| {turns_label} | safety_timeout={eff_timeout_sec:.0f}s ({eff_timeout_sec/60:.0f}m) | chunks={len(chunks)}"
     )
 
     for ci, (chunk_tasks, chunk_excludes) in enumerate(chunks, start=1):
@@ -319,6 +325,7 @@ def main() -> None:
                         "compaction_keep_recent_tokens": int(args.keep_recent),
                         "max_compactions": int(args.max_compactions),
                         "reasoning_effort": args.reasoning_effort,
+                        **({"max_turns": int(args.max_turns)} if int(args.max_turns) > 0 else {}),
                     },
                 }
             ],
