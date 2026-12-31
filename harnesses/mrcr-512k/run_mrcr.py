@@ -18,6 +18,7 @@ Factory-grade adaptive protocol:
 from __future__ import annotations
 
 import argparse
+import csv
 import datetime as dt
 import difflib
 import json
@@ -27,6 +28,8 @@ import time
 import urllib.request
 from pathlib import Path
 from typing import Any
+
+csv.field_size_limit(sys.maxsize)
 
 import pyarrow.parquet as pq
 from huggingface_hub import hf_hub_download
@@ -46,6 +49,16 @@ MRCR_REPO = "openai/mrcr"
 MRCR_REV = "f4c69fae7cf8"
 MRCR_FILES = ("8needle/8needle_0.parquet", "8needle/8needle_1.parquet")
 
+DEEPMIND_MRCR_V2_BASE_URL = "https://storage.googleapis.com/mrcr_v2"
+DEEPMIND_MRCR_V2_CACHE = Path("/mnt/truenas-models-fast/eval-datasets/deepmind-mrcr-v2")
+DEEPMIND_MRCR_V2_BUCKETS: dict[str, str] = {
+    "32k-64k": "in_(32768,65536)",
+    "64k-128k": "in_(65536,131072)",
+    "128k-256k": "in_(131072,262144)",
+    "256k-512k": "in_(262144,524288)",
+    "512k-1m": "in_(524288,1048576)",
+}
+
 CORE_BUCKETS: list[tuple[str, int, int]] = [
     ("32k-64k", 32768, 65536),
     ("64k-128k", 65536, 131072),
@@ -63,6 +76,68 @@ def official_mrcr_grade(response: str, answer: str, random_prefix: str) -> float
     pred_body = resp[len(random_prefix) :]
     ans_body = answer[len(random_prefix) :] if answer.startswith(random_prefix) else answer
     return float(difflib.SequenceMatcher(None, pred_body, ans_body).ratio())
+
+
+def deepmind_mrcr_v2_grade(prediction: str, target: str) -> tuple[float, bool]:
+    """Exact verbatim Google DeepMind eval_hub/mrcr_v2 metric (12-char hash + SequenceMatcher)."""
+    if not isinstance(prediction, str) or not prediction:
+        return 0.0, False
+    target = target.strip()
+    if len(target) < 12:
+        return 0.0, False
+    random_hash = target[:12]
+    target_ref = target[12:].strip()
+    pred = prediction.strip()
+    start_index = pred.rfind(random_hash)
+    if start_index == -1:
+        return 0.0, False
+    pred_content = pred[start_index + 12 :].strip()
+    return float(difflib.SequenceMatcher(a=target_ref, b=pred_content).ratio()), True
+
+
+def load_deepmind_mrcr_v2_pool(
+    max_tokens_cap: int = 1048576,
+    cache_dir: Path = DEEPMIND_MRCR_V2_CACHE,
+) -> list[dict[str, Any]]:
+    """Load official Google DeepMind eval_hub MRCR v2 (8-needle) CSVs with auto-cache."""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    pool: list[dict[str, Any]] = []
+    global_offset = 0
+    for bname, pattern in DEEPMIND_MRCR_V2_BUCKETS.items():
+        fname = f"mrcr_v2p1_8needle_{pattern}_dynamic_fewshot_text_style_fast.csv"
+        fpath = cache_dir / fname
+        if not fpath.is_file() or fpath.stat().st_size < 100_000:
+            url = f"{DEEPMIND_MRCR_V2_BASE_URL}/{fname}"
+            tmp = fpath.with_suffix(".csv.part")
+            urllib.request.urlretrieve(url, tmp)
+            tmp.replace(fpath)
+        with fpath.open("r", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for idx, row in enumerate(reader):
+                ctx_len = int(float(row.get("context_len") or 0))
+                if ctx_len < 32768 or ctx_len >= max_tokens_cap:
+                    continue
+                prompt_text = str(row["queries"])
+                answer_text = str(row["answer"]).strip()
+                pool.append(
+                    {
+                        "dataset_kind": "deepmind-v2",
+                        "shard": fname,
+                        "source_bucket": bname,
+                        "row_idx": global_offset + idx,
+                        "shard_row_idx": idx,
+                        "est_tokens": ctx_len,
+                        "prefix_key": prompt_text[:2048],
+                        "prompt_messages": [{"role": "user", "content": prompt_text}],
+                        "answer": answer_text,
+                        "random_prefix": answer_text[:12],
+                        "n_needles": int(float(row.get("num_relevant") or 8)),
+                        "desired_msg_index": row.get("answer_context_position"),
+                        "total_messages": None,
+                    }
+                )
+        global_offset += 10000
+    return pool
 
 
 def load_mrcr_pool(max_tokens_cap: int = 1048576) -> list[dict[str, Any]]:
@@ -138,6 +213,12 @@ def select_bucket_rows(
         for item in picks:
             excl = excl | {int(item["row_idx"])}
             selected.append({**item, "bucket": bname})
+    # Preserve prefix-cache locality inside each bucket (huge speedup on DeepMind MRCR v2!)
+    selected.sort(key=lambda it: (
+        [b[0] for b in buckets].index(it["bucket"]),
+        str(it.get("prefix_key") or ""),
+        int(it["est_tokens"]),
+    ))
     return selected
 
 
@@ -210,7 +291,12 @@ def _eval_one_row(
     try:
         out = query_mrcr(server, model, api_key, item["prompt_messages"], max_tokens=max_tokens)
         pred_response = out["response"]
-        score = round(official_mrcr_grade(pred_response, item["answer"], item["random_prefix"]), 4)
+        if item.get("dataset_kind") == "deepmind-v2":
+            raw_score, prefix_matched = deepmind_mrcr_v2_grade(pred_response, item["answer"])
+            score = round(raw_score, 4)
+        else:
+            score = round(official_mrcr_grade(pred_response, item["answer"], item["random_prefix"]), 4)
+            prefix_matched = pred_response.lstrip().startswith(item["random_prefix"])
         rec = {
             "phase": phase,
             "shard": item.get("shard", MRCR_FILES[0]),
@@ -223,7 +309,7 @@ def _eval_one_row(
             "reasoning_chars": out.get("reasoning_chars", 0),
             "elapsed_sec": out["elapsed_sec"],
             "mrcr_score": score,
-            "prefix_matched": pred_response.lstrip().startswith(item["random_prefix"]),
+            "prefix_matched": prefix_matched,
             "error": None,
         }
     except Exception as exc:
@@ -478,6 +564,7 @@ def main() -> None:
     ap.add_argument("--server", required=True)
     ap.add_argument("--model", required=True)
     ap.add_argument("--label", required=True)
+    ap.add_argument("--dataset", choices=("openai", "deepmind-v2"), default="openai", help="Benchmark source: openai (openai/mrcr) or deepmind-v2 (google-deepmind/eval_hub mrcr_v2)")
     ap.add_argument("--per-bucket", type=int, default=8, help="Rows per context bucket (default: 8)")
     ap.add_argument("--bucket", default="", help="Optional single context bucket filter (e.g., 32k-64k, 512k-1m)")
     ap.add_argument("--max-context", type=int, default=524288, help="Core max prompt tokens (default: 524288; escalation probes up to 1M)")
@@ -491,7 +578,14 @@ def main() -> None:
     args = ap.parse_args()
 
     detected_n_ctx = args.server_max_ctx or probe_server_n_ctx(args.server) or args.max_context
-    pool = load_mrcr_pool(max_tokens_cap=1048576)
+    if args.dataset == "deepmind-v2":
+        pool = load_deepmind_mrcr_v2_pool(max_tokens_cap=1048576)
+        dataset_label = "google-deepmind/eval_hub:mrcr_v2 (8-needle)"
+        splits_list = [f"mrcr_v2p1_8needle_{p}_dynamic_fewshot_text_style_fast.csv" for p in DEEPMIND_MRCR_V2_BUCKETS.values()]
+    else:
+        pool = load_mrcr_pool(max_tokens_cap=1048576)
+        dataset_label = f"{MRCR_REPO}@{MRCR_REV}"
+        splits_list = list(MRCR_FILES)
 
     if args.bucket.strip():
         allowed = {b.strip() for b in args.bucket.split(",") if b.strip()}
@@ -622,8 +716,9 @@ def main() -> None:
     )
 
     summary: dict[str, Any] = {
-        "dataset": f"{MRCR_REPO}@{MRCR_REV}",
-        "splits": list(MRCR_FILES),
+        "dataset": dataset_label,
+        "dataset_mode": args.dataset,
+        "splits": splits_list,
         "label": args.label,
         "model": args.model,
         "per_bucket": args.per_bucket,
@@ -644,10 +739,15 @@ def main() -> None:
     summary["trace_audit"] = audit.to_dict()
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
+    suite_heading = (
+        "Official Google DeepMind MRCR v2 (8-Needle, Adaptive `32K → 1M`)"
+        if args.dataset == "deepmind-v2"
+        else "Official OpenAI MRCR (8-Needle, Adaptive `32K → 1M`)"
+    )
     md = [
-        f"# Official OpenAI MRCR (8-Needle, Adaptive `32K → 1M`) — `{args.label}`",
+        f"# {suite_heading} — `{args.label}`",
         "",
-        f"- **Dataset:** `{MRCR_REPO}@{MRCR_REV}` (`8needle_0 + 8needle_1`, `n={args.per_bucket}/bucket`, full responses in [`predictions.jsonl`](predictions.jsonl))",
+        f"- **Dataset:** `{dataset_label}` (`n={args.per_bucket}/bucket`, full responses in [`predictions.jsonl`](predictions.jsonl))",
         f"- **Overall MRCR 8-Needle Score:** **`{overall:.1f}%`** (`max_tokens={args.max_tokens}`, server `n_ctx={detected_n_ctx:,}`)",
         f"- **Trace-Integrity Watchdog:** **`{audit.verdict}`** (`{audit.discrediting_count}` discrediting errors, `{audit.warning_count}` warnings, `{audit.dataset_artifact_count}` known dataset artifacts — see [`TRACE_AUDIT.md`](TRACE_AUDIT.md))",
         f"- **512K → 1M Escalation:** `{escalation_info.get('status')}`",
