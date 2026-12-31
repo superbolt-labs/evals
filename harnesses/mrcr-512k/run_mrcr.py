@@ -204,10 +204,13 @@ def _eval_one_row(
     api_key: str,
     max_tokens: int,
     phase: str,
+    predictions_path: Path | None = None,
 ) -> dict[str, Any]:
+    pred_response = ""
     try:
         out = query_mrcr(server, model, api_key, item["prompt_messages"], max_tokens=max_tokens)
-        score = round(official_mrcr_grade(out["response"], item["answer"], item["random_prefix"]), 4)
+        pred_response = out["response"]
+        score = round(official_mrcr_grade(pred_response, item["answer"], item["random_prefix"]), 4)
         rec = {
             "phase": phase,
             "shard": item.get("shard", MRCR_FILES[0]),
@@ -220,7 +223,7 @@ def _eval_one_row(
             "reasoning_chars": out.get("reasoning_chars", 0),
             "elapsed_sec": out["elapsed_sec"],
             "mrcr_score": score,
-            "prefix_matched": out["response"].lstrip().startswith(item["random_prefix"]),
+            "prefix_matched": pred_response.lstrip().startswith(item["random_prefix"]),
             "error": None,
         }
     except Exception as exc:
@@ -239,6 +242,19 @@ def _eval_one_row(
             "prefix_matched": False,
             "error": str(exc)[:240],
         }
+    if predictions_path is not None:
+        pred_row = {
+            **rec,
+            "random_prefix": item["random_prefix"],
+            "desired_msg_index": item.get("desired_msg_index"),
+            "total_messages": item.get("total_messages"),
+            "answer_len": len(item["answer"]),
+            "response_len": len(pred_response),
+            "answer": item["answer"],
+            "response": pred_response,
+        }
+        with predictions_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(pred_row, ensure_ascii=False) + "\n")
     return rec
 
 
@@ -356,6 +372,7 @@ def _run_cliff_bisection(
     target_window_tok: int = 50000,
     pass_threshold: float = 0.80,
     max_steps: int = 6,
+    predictions_path: Path | None = None,
 ) -> dict[str, Any]:
     """Pinpoint the FIRST genuine context breakdown cliff within +-50K tokens using clean traces only.
 
@@ -428,6 +445,7 @@ def _run_cliff_bisection(
             api_key=api_key,
             max_tokens=max_tokens,
             phase="cliff_bisection",
+            predictions_path=predictions_path,
         )
         bisect_rows.append(rec)
         print(
@@ -460,7 +478,7 @@ def main() -> None:
     ap.add_argument("--server", required=True)
     ap.add_argument("--model", required=True)
     ap.add_argument("--label", required=True)
-    ap.add_argument("--per-bucket", type=int, default=4, help="Rows per context bucket (default: 4)")
+    ap.add_argument("--per-bucket", type=int, default=8, help="Rows per context bucket (default: 8)")
     ap.add_argument("--bucket", default="", help="Optional single context bucket filter (e.g., 32k-64k, 512k-1m)")
     ap.add_argument("--max-context", type=int, default=524288, help="Core max prompt tokens (default: 524288; escalation probes up to 1M)")
     ap.add_argument("--server-max-ctx", type=int, default=0, help="Override detected server context window (0 = auto-probe /props)")
@@ -490,6 +508,7 @@ def main() -> None:
     ts = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
     out_dir = REPO_ROOT / "runs" / "mrcr-512k" / f"{ts}_{args.label}"
     out_dir.mkdir(parents=True, exist_ok=True)
+    predictions_path = out_dir / "predictions.jsonl"
 
     results: list[dict[str, Any]] = []
     for i, item in enumerate(rows, start=1):
@@ -505,6 +524,7 @@ def main() -> None:
             api_key=args.api_key,
             max_tokens=args.max_tokens,
             phase="core",
+            predictions_path=predictions_path,
         )
         results.append(rec)
         print(
@@ -547,6 +567,7 @@ def main() -> None:
                         api_key=args.api_key,
                         max_tokens=args.max_tokens,
                         phase="escalation_1m",
+                        predictions_path=predictions_path,
                     )
                     results.append(rec)
                     print(
@@ -583,6 +604,7 @@ def main() -> None:
             max_tokens=args.max_tokens,
             max_prompt_tokens=bisect_cap,
             target_window_tok=args.bisect_window_tok,
+            predictions_path=predictions_path,
         )
 
     all_bucket_defs = CORE_BUCKETS + [ESCALATION_BUCKET]
@@ -604,8 +626,10 @@ def main() -> None:
         "splits": list(MRCR_FILES),
         "label": args.label,
         "model": args.model,
+        "per_bucket": args.per_bucket,
         "max_tokens": args.max_tokens,
         "server_n_ctx": detected_n_ctx,
+        "predictions_file": "predictions.jsonl",
         "overall_mrcr_pct": overall,
         "bucket_avg_pct": bucket_avgs,
         "escalation_1m": escalation_info,
@@ -623,7 +647,7 @@ def main() -> None:
     md = [
         f"# Official OpenAI MRCR (8-Needle, Adaptive `32K → 1M`) — `{args.label}`",
         "",
-        f"- **Dataset:** `{MRCR_REPO}@{MRCR_REV}` (`8needle_0 + 8needle_1`)",
+        f"- **Dataset:** `{MRCR_REPO}@{MRCR_REV}` (`8needle_0 + 8needle_1`, `n={args.per_bucket}/bucket`, full responses in [`predictions.jsonl`](predictions.jsonl))",
         f"- **Overall MRCR 8-Needle Score:** **`{overall:.1f}%`** (`max_tokens={args.max_tokens}`, server `n_ctx={detected_n_ctx:,}`)",
         f"- **Trace-Integrity Watchdog:** **`{audit.verdict}`** (`{audit.discrediting_count}` discrediting errors, `{audit.warning_count}` warnings, `{audit.dataset_artifact_count}` known dataset artifacts — see [`TRACE_AUDIT.md`](TRACE_AUDIT.md))",
         f"- **512K → 1M Escalation:** `{escalation_info.get('status')}`",
