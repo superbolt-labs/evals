@@ -242,13 +242,14 @@ def query_mrcr(
     messages: list[dict[str, Any]],
     *,
     max_tokens: int = 32768,
+    temperature: float = 1.0,
 ) -> dict[str, Any]:
     url = server_url.rstrip("/")
     if not url.endswith("/v1"):
         url = f"{url}/v1"
     payload = {
         "model": model,
-        "temperature": 0.0,
+        "temperature": temperature,
         "max_tokens": max_tokens,
         "messages": messages,
     }
@@ -284,12 +285,20 @@ def _eval_one_row(
     model: str,
     api_key: str,
     max_tokens: int,
+    temperature: float = 1.0,
     phase: str,
     predictions_path: Path | None = None,
 ) -> dict[str, Any]:
     pred_response = ""
     try:
-        out = query_mrcr(server, model, api_key, item["prompt_messages"], max_tokens=max_tokens)
+        out = query_mrcr(
+            server,
+            model,
+            api_key,
+            item["prompt_messages"],
+            max_tokens=max_tokens,
+            temperature=temperature,
+        )
         pred_response = out["response"]
         if item.get("dataset_kind") == "deepmind-v2":
             raw_score, prefix_matched = deepmind_mrcr_v2_grade(pred_response, item["answer"])
@@ -454,6 +463,7 @@ def _run_cliff_bisection(
     model: str,
     api_key: str,
     max_tokens: int,
+    temperature: float = 1.0,
     max_prompt_tokens: int,
     target_window_tok: int = 50000,
     pass_threshold: float = 0.80,
@@ -530,6 +540,7 @@ def _run_cliff_bisection(
             model=model,
             api_key=api_key,
             max_tokens=max_tokens,
+            temperature=temperature,
             phase="cliff_bisection",
             predictions_path=predictions_path,
         )
@@ -570,6 +581,7 @@ def main() -> None:
     ap.add_argument("--max-context", type=int, default=524288, help="Core max prompt tokens (default: 524288; escalation probes up to 1M)")
     ap.add_argument("--server-max-ctx", type=int, default=0, help="Override detected server context window (0 = auto-probe /props)")
     ap.add_argument("--max-tokens", type=int, default=32768, help="Max output tokens (supports full reasoning traces + retrieved needle)")
+    ap.add_argument("--temperature", type=float, default=1.0, help="Sampling temperature (default: 1.0 to match Google DeepMind eval_hub/mrcr_v2)")
     ap.add_argument("--escalate-1m", action=argparse.BooleanOptionalAction, default=True, help="Auto-run 512K-1M bucket if 256K-512K >= 85%%")
     ap.add_argument("--escalate-threshold-pct", type=float, default=85.0, help="Min 256K-512K avg score to escalate to 512K-1M")
     ap.add_argument("--bisect-cliff", action=argparse.BooleanOptionalAction, default=True, help="Auto-bisect genuine context breakdown within +-50K tokens")
@@ -617,6 +629,7 @@ def main() -> None:
             model=args.model,
             api_key=args.api_key,
             max_tokens=args.max_tokens,
+            temperature=args.temperature,
             phase="core",
             predictions_path=predictions_path,
         )
@@ -660,6 +673,7 @@ def main() -> None:
                         model=args.model,
                         api_key=args.api_key,
                         max_tokens=args.max_tokens,
+                        temperature=args.temperature,
                         phase="escalation_1m",
                         predictions_path=predictions_path,
                     )
@@ -696,6 +710,7 @@ def main() -> None:
             model=args.model,
             api_key=args.api_key,
             max_tokens=args.max_tokens,
+            temperature=args.temperature,
             max_prompt_tokens=bisect_cap,
             target_window_tok=args.bisect_window_tok,
             predictions_path=predictions_path,
@@ -722,6 +737,7 @@ def main() -> None:
         "label": args.label,
         "model": args.model,
         "per_bucket": args.per_bucket,
+        "temperature": args.temperature,
         "max_tokens": args.max_tokens,
         "server_n_ctx": detected_n_ctx,
         "predictions_file": "predictions.jsonl",
@@ -748,7 +764,7 @@ def main() -> None:
         f"# {suite_heading} — `{args.label}`",
         "",
         f"- **Dataset:** `{dataset_label}` (`n={args.per_bucket}/bucket`, full responses in [`predictions.jsonl`](predictions.jsonl))",
-        f"- **Overall MRCR 8-Needle Score:** **`{overall:.1f}%`** (`max_tokens={args.max_tokens}`, server `n_ctx={detected_n_ctx:,}`)",
+        f"- **Overall MRCR 8-Needle Score:** **`{overall:.1f}%`** (`temperature={args.temperature}`, `max_tokens={args.max_tokens}`, server `n_ctx={detected_n_ctx:,}`)",
         f"- **Trace-Integrity Watchdog:** **`{audit.verdict}`** (`{audit.discrediting_count}` discrediting errors, `{audit.warning_count}` warnings, `{audit.dataset_artifact_count}` known dataset artifacts — see [`TRACE_AUDIT.md`](TRACE_AUDIT.md))",
         f"- **512K → 1M Escalation:** `{escalation_info.get('status')}`",
     ]
